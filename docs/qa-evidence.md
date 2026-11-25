@@ -686,3 +686,7 @@ Code at `7f95e68` (`a48ce10`, `258e4ab`, `83f8213`, `7f95e68`): download mark on
 
 Not checked: Airplane Mode, server stopped while on Wi-Fi, leaving home, CarPlay, VoiceOver on the new mark.
 
+
+## Dependency recheck — November 24, 2026
+
+All 10 pins in `Packages/WavetileKit/Package.resolved` queried against OSV (SwiftURL batch, `api.osv.dev`): no advisories. Applied the same day (no advisory behind them; pins edited in `Package.resolved` because `swift package update` can't run in the sandbox): swift-nio 2.105.0 → 2.105.2, swift-collections 1.7.4 → 1.7.6, swift-system 1.8.1 → 1.9.0. Package tests after the bump: 242/242 passed, no runtime warnings. Not applied: Nuke 13.2.3 → 14.0.0 (major, needs a migration review). Get, GRDB 7.12.0, Inject, swift-atomics and swift-nio-transport-services are current. jellyfin-sdk-swift is pinned at 3.4.0, ahead of its latest GitHub release (3.3.0), so it is pinned to a tag or revision that is not a published release. Not checked: changelogs, Dependabot settings.
