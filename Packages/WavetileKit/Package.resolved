@@ -1,5 +1,5 @@
 {
-  "originHash" : "8fed37925a0240aae1bc5756c54282829a3859be6232b1de034a7a9c17a85e8d",
+  "originHash" : "42385a7175665e7ec50df24d2816aca302aa63acd3706e0e94fd607cf10967c8",
   "pins" : [
     {
       "identity" : "get",
@@ -42,8 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/kean/Nuke.git",
       "state" : {
-        "revision" : "9e37a277bdb527bf3ae71156ded1423f495f5168",
-        "version" : "13.2.3"
+        "revision" : "c240552c973374c25dc32dd4b8a426754449b5d3",
+        "version" : "14.0.0"
       }
     },
     {
