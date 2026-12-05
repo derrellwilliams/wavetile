@@ -24,20 +24,26 @@ public extension LibraryClient {
     static let directPlayContainers = ["mp3", "aac", "m4a|aac", "m4a|alac", "m4b|aac", "flac", "alac", "wav", "aiff"]
 
     /// Universal audio endpoint: the server picks direct play when the file is in
-    /// `directPlayContainers` and under `maxBitrate`, otherwise transcodes to 320k MP3.
+    /// `directPlayContainers` and under `maxBitrate` (and the server's own remote bitrate limit),
+    /// otherwise transcodes to 320k MP3, or 320k AAC over HLS when `seekable`.
+    /// `seekable` is for playback: a transcode over plain HTTP only runs a little ahead of the
+    /// listener, so seeking past it restarted the song from 0:00 (seen over a VPN, where the server likely
+    /// sees a remote client and transcodes everything). HLS segments seek anywhere; the
+    /// `Authorization` header reaches the playlist and segment requests too. Downloads keep one
+    /// progressive MP3 file.
     /// Nil while an HTTP server hasn't proved its identity on this network (see `ServerIdentity`).
-    func streamRequest(trackID: String, maxBitrate: Int = 140_000_000) -> StreamRequest? {
+    func streamRequest(trackID: String, maxBitrate: Int = 140_000_000, seekable: Bool = false) -> StreamRequest? {
         guard ServerIdentity.shared.allowsToken(to: session.serverURL) else { return nil }
         let playSessionID = UUID().uuidString
         let params = Paths.GetUniversalAudioStreamParameters(
             container: Self.directPlayContainers,
             deviceID: identity.deviceID,
             userID: session.userID,
-            audioCodec: "mp3",
+            audioCodec: seekable ? "aac" : "mp3",
             maxStreamingBitrate: maxBitrate,
             audioBitRate: 320_000,
-            transcodingContainer: "mp3",
-            transcodingProtocol: .http,
+            transcodingContainer: seekable ? "ts" : "mp3",
+            transcodingProtocol: seekable ? .hls : .http,
             // No redirects: for items with a remote path Jellyfin would answer 302 to another host,
             // and AVFoundation may carry the Authorization header (the token) along with it.
             // Without redirection the server streams the item itself.

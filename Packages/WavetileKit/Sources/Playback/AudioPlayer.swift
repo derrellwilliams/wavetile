@@ -465,7 +465,7 @@ public final class AudioPlayer {
             observeStatus(of: item)
             return item
         }
-        guard let request = library.streamRequest(trackID: track.trackID) else { return nil }
+        guard let request = library.streamRequest(trackID: track.trackID, seekable: true) else { return nil }
         // Header-based auth keeps the token out of the URL.
         let asset = AVURLAsset(url: request.url, options: ["AVURLAssetHTTPHeaderFieldsKey": request.headers])
         let item = AVPlayerItem(asset: asset)
