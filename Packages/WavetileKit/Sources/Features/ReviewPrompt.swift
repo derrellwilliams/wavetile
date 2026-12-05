@@ -9,11 +9,14 @@ import SwiftUI
 ///   for people who installed before this existed);
 /// - something listened to (`AudioPlayer.countsAsPlay`) on at least 7 different days;
 /// - never twice for the same version, and at least 180 days since the last ask;
-/// - the moment: a song or episode just finished (or was skipped past halfway) while Wavetile
-///   has been open on screen for 2 minutes or more. Listening with the phone locked never asks.
+/// - the moment: a song or episode just played to its end on its own (not skipped, replaced or
+///   stopped) while Wavetile has been open on screen for 2 minutes or more, with no sheet or
+///   cover up and no CarPlay connected. Listening with the phone locked never asks.
 /// iOS decides whether the sheet actually shows (at most three times a year, never in TestFlight,
-/// and not at all when the person has turned In-App Ratings & Reviews off).
-/// Device-only, and kept across sign-out: it's about the app, not the account.
+/// and not at all when the person has turned In-App Ratings & Reviews off). An ask iOS didn't
+/// show still counts as asked: deliberately, so a silent ask never turns into asking again soon.
+/// Device-only, and kept across sign-out: it's about the app, not the account (sign-out only
+/// cancels a pending ask).
 @Observable
 final class ReviewPrompt {
     static let minimumDaysSinceFirstUse = 21
@@ -34,7 +37,7 @@ final class ReviewPrompt {
 
     private enum Key {
         static let firstUse = "reviewPrompt.firstUse"
-        static let listeningDays = "reviewPrompt.listeningDays"
+        static let listeningDays = "reviewPrompt.listeningDayKeys"
         static let askedVersion = "reviewPrompt.askedVersion"
         static let askedAt = "reviewPrompt.askedAt"
     }
@@ -62,13 +65,19 @@ final class ReviewPrompt {
         isDue = false
     }
 
-    /// A song or episode counted as a play.
-    func didListen() {
+    /// A song or episode counted as a play (`AudioPlayer.countsAsPlay`); any counted play marks a
+    /// listening day, but only one that `finished` on its own is a moment to ask.
+    func didListen(finished: Bool) {
         recordListeningDay()
-        guard !isDue, let onScreenSince,
+        guard finished, !isDue, let onScreenSince,
               DebugFlags.askForReview || now().timeIntervalSince(onScreenSince) >= Self.minimumTimeOnScreen,
               isEligible else { return }
         isDue = true
+    }
+
+    /// Drops a pending ask without asking (sign-out, or the moment turned out to be busy).
+    func cancel() {
+        isDue = false
     }
 
     func didAsk() {
@@ -89,13 +98,16 @@ final class ReviewPrompt {
         return true
     }
 
-    /// Start-of-day dates with a play, most recent last; only enough are kept to pass the bar.
-    private var listeningDays: [Date] {
-        (defaults.array(forKey: Key.listeningDays) as? [Date]) ?? []
+    /// Calendar days with a play ("2026-12-05", in the local calendar), most recent last; only
+    /// enough are kept to pass the bar. Day keys, not dates: after a time-zone change the same
+    /// day starts at a different instant and would count twice.
+    private var listeningDays: [String] {
+        (defaults.array(forKey: Key.listeningDays) as? [String]) ?? []
     }
 
     private func recordListeningDay() {
-        let today = calendar.startOfDay(for: now())
+        let day = calendar.dateComponents([.year, .month, .day], from: now())
+        let today = String(format: "%04d-%02d-%02d", day.year ?? 0, day.month ?? 0, day.day ?? 0)
         var listened = listeningDays
         guard !listened.contains(today) else { return }
         listened.append(today)
@@ -128,8 +140,19 @@ private struct ReviewPromptModifier: ViewModifier {
             .task(id: prompt.isDue) {
                 guard prompt.isDue, (try? await Task.sleep(for: ReviewPrompt.delay)) != nil,
                       prompt.isDue, scenePhase == .active else { return }
+                // Busy after all (a sheet or cover is up, or the phone is driving CarPlay):
+                // wait for the next moment rather than interrupt.
+                guard !ReviewPromptModifier.isBusy else { return prompt.cancel() }
                 prompt.didAsk()
                 requestReview()
             }
+    }
+
+    /// A CarPlay scene is connected, or something is presented over the app's root.
+    static var isBusy: Bool {
+        let scenes = UIApplication.shared.connectedScenes
+        if scenes.contains(where: { $0.session.role == .carTemplateApplication }) { return true }
+        return scenes.lazy.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+            .contains { $0.isKeyWindow && $0.rootViewController?.presentedViewController != nil }
     }
 }

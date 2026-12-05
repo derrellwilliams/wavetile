@@ -109,7 +109,6 @@ struct Avatar: View {
     }
 }
 
-/// Available before sign-in and from Settings without sending account details to the website.
 /// Opens Wavetile's App Store page at the review form. Always available, unlike `ReviewPrompt`.
 struct RateAppLink: View {
     private static let url = URL(string: "https://apps.apple.com/app/id6826722664?action=write-review")!
@@ -122,6 +121,7 @@ struct RateAppLink: View {
     }
 }
 
+/// Available before sign-in and from Settings without sending account details to the website.
 struct PrivacyPolicyLink: View {
     private static let url = URL(string: "https://wavetile.com/privacy")!
 

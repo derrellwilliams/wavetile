@@ -72,9 +72,10 @@ public final class AudioPlayer {
     /// A song was listened to but its stop report didn't reach Jellyfin (offline): track ID and
     /// when it was played, to be sent later.
     @ObservationIgnored public var onUnreportedPlay: ((String, Date) -> Void)?
-    /// A song or episode stopped (it ended, was skipped or replaced) after enough of it played to
-    /// count as a play (`countsAsPlay`).
-    @ObservationIgnored public var onListened: ((QueuedTrack) -> Void)?
+    /// A song or episode stopped (it ended, was skipped or replaced, or playback stopped) after
+    /// enough of it played to count as a play (`countsAsPlay`). `finished`: it played to its end
+    /// (within `finishTolerance`), rather than being skipped, replaced or stopped.
+    @ObservationIgnored public var onListened: ((_ track: QueuedTrack, _ finished: Bool) -> Void)?
 
     /// Returns a downloaded file for a track ID; when set, local files play instead of streams.
     @ObservationIgnored public var localFile: ((String) -> URL?)?
@@ -123,6 +124,9 @@ public final class AudioPlayer {
         let playSessionID: String
         /// A server stream: its request carries the Jellyfin token.
         var sendsToken = false
+        /// Its own clock gives the position it stopped at. The shared `currentTime` can already
+        /// belong to the next item when a gapless advance is handled.
+        var item: AVPlayerItem?
     }
 
     /// How far ahead a streamed song buffers on an unmetered network (about 135 MB at most for
@@ -447,7 +451,7 @@ public final class AudioPlayer {
         if let file = localFile?(track.trackID) {
             let item = AVPlayerItem(url: file)
             if track.isEpisode { item.audioTimePitchAlgorithm = .timeDomain } else { level(item, gain: track.normalizationGain) }
-            entries[ObjectIdentifier(item)] = Entry(track: track, playSessionID: UUID().uuidString)
+            entries[ObjectIdentifier(item)] = Entry(track: track, playSessionID: UUID().uuidString, item: item)
             observeStatus(of: item)
             return item
         }
@@ -457,7 +461,7 @@ public final class AudioPlayer {
             // Speech-friendly time stretching for 1.5×, 2× and so on.
             item.audioTimePitchAlgorithm = .timeDomain
             item.preferredForwardBufferDuration = 60
-            entries[ObjectIdentifier(item)] = Entry(track: track, playSessionID: "")
+            entries[ObjectIdentifier(item)] = Entry(track: track, playSessionID: "", item: item)
             observeStatus(of: item)
             return item
         }
@@ -470,7 +474,7 @@ public final class AudioPlayer {
         // starts filling as soon as it's inserted, so the track change is covered the same way.
         item.preferredForwardBufferDuration = isMeteredNetwork?() == true ? Self.meteredStreamBufferSeconds : Self.streamBufferSeconds
         level(item, gain: track.normalizationGain)
-        entries[ObjectIdentifier(item)] = Entry(track: track, playSessionID: request.playSessionID, sendsToken: true)
+        entries[ObjectIdentifier(item)] = Entry(track: track, playSessionID: request.playSessionID, sendsToken: true, item: item)
         observeStatus(of: item)
         return item
     }
@@ -1062,17 +1066,29 @@ public final class AudioPlayer {
         guard let entry = activeEntry else { return }
         activeEntry = nil
         let track = entry.track
-        let position = currentTime
-        if Self.countsAsPlay(position: position, duration: duration) { onListened?(track) }
+        let (position, length) = stoppedClock(of: entry)
+        if Self.countsAsPlay(position: position, duration: length) {
+            onListened?(track, length > 0 && position >= length - Self.finishTolerance)
+        }
         if track.isEpisode {
-            onEpisodeProgress?(track, position, duration)
+            onEpisodeProgress?(track, position, length)
             return
         }
-        let length = duration, playedAt = Date()
+        let playedAt = Date()
         Task {
             let reported = await library.reportStopped(trackID: track.trackID, playSessionID: entry.playSessionID, positionSeconds: position)
             if !reported, Self.countsAsPlay(position: position, duration: length) { onUnreportedPlay?(track.trackID, playedAt) }
         }
+    }
+
+    /// How close to its end an item counts as played through.
+    nonisolated static let finishTolerance: Double = 2
+
+    /// Where the stopped item is and how long it is, from the item's own clock when it has one.
+    private func stoppedClock(of entry: Entry) -> (position: Double, duration: Double) {
+        guard let item = entry.item else { return (currentTime, duration) }
+        let position = item.currentTime().seconds, length = item.duration.seconds
+        return (position.isFinite ? position : currentTime, length.isFinite && length > 0 ? length : duration)
     }
 
     /// The usual scrobbling rule: half the song, or four minutes of a long one.

@@ -181,7 +181,7 @@ public final class AppModel {
             await downloads?.syncPlaylists()
             self?.onLibraryVocabularyChanged?()
         }
-        player.onListened = { [weak self] _ in self?.reviewPrompt.didListen() }
+        player.onListened = { [weak self] _, finished in self?.reviewPrompt.didListen(finished: finished) }
         player.onUnreportedPlay = { [weak library] trackID, date in
             Task { try? await library?.database.queuePlay(trackID: trackID, at: date) }
         }
@@ -195,6 +195,9 @@ public final class AppModel {
         defer { signingOut = false }
         if case let .signedIn(signedIn) = phase {
             signedIn.player.stop()
+            // Stopping can count the current song as a play; never ask on the way out or on
+            // landing at the next sign-in.
+            reviewPrompt.cancel()
             guard await signedIn.podcasts.shutdown(), await signedIn.library.shutdown() else { return false }
             WidgetBridge.clear()
             await DownloadsStore.endAllLiveActivities()
