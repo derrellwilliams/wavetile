@@ -7,7 +7,7 @@
 - A local copy of the library on the device, so browsing is instant and works offline, even with 50,000 tracks
 
 ## Compared with other Jellyfin music apps
-Finamp, Jellify and Manet are other good Jellyfin music clients for iPhone. Choose Wavetile for podcasts in the same app as your music, a local library that is instant and works offline, and an app that collects nothing. Details: https://wavetile.com/why-wavetile
+Finamp, Jellify, Manet, Finer Player, AmpFin and Dee Jellie are other Jellyfin music clients for iPhone. Choose Wavetile for podcasts in the same app as your music, a local library that is instant and works offline, and an app that collects nothing. Details: https://wavetile.com/why-wavetile
 
 ## Who it's for
 - People who host their music on a Jellyfin server and want a native iPhone app for it
@@ -32,6 +32,7 @@ Finamp, Jellify and Manet are other good Jellyfin music clients for iPhone. Choo
 
 ## FAQ
 - Is it free? Yes, free on the App Store.
+- Does it support CarPlay? Yes: Home, Playlists, Library (albums, artists) and podcast Up Next on the car screen.
 - Does it work offline? Yes: the library is copied to the device, and downloaded albums, playlists and episodes play with no connection.
 - Can I download FLAC? Yes: downloads are 256 kbps MP3 or the original file, such as FLAC.
 - Are podcasts required? No, they are off by default (Settings → Show Podcasts).
@@ -41,6 +42,9 @@ Finamp, Jellify and Manet are other good Jellyfin music clients for iPhone. Choo
 - Website: https://wavetile.com/
 - Why Wavetile (how it compares to other Jellyfin apps): https://wavetile.com/why-wavetile
 - Podcasts with Jellyfin: https://wavetile.com/jellyfin-podcasts
+- Jellyfin in CarPlay: https://wavetile.com/jellyfin-carplay
+- Offline and FLAC downloads: https://wavetile.com/jellyfin-offline-music
+- Release notes: https://wavetile.com/changelog
 - Download (App Store, then set up): https://wavetile.com/getting-started
 - Support: https://wavetile.com/support
 - Privacy policy: https://wavetile.com/privacy

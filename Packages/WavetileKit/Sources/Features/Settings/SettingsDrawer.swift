@@ -62,6 +62,7 @@ struct SettingsDrawer: View {
             downloadsSection
 
             Section("About") {
+                RateAppLink()
                 PrivacyPolicyLink()
             }
 

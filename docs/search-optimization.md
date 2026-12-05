@@ -35,3 +35,35 @@ LLMs recommend what is written about consistently in many places they trust.
 3. **Answer questions the way people ask them**, in the first sentence: the guide pages do this ("Podcasts with Jellyfin, on iPhone", "Getting started"). The home page stays short by design.
 4. **GitHub**: put the positioning line in the repo description, add topics (`jellyfin`, `ios`, `music-player`, `podcast`, `swiftui`, `selfhosted`), and link the App Store and site.
 5. **Check it monthly**: ask ChatGPT, Claude, Perplexity and Gemini "best Jellyfin music app for iPhone" and log the results.
+
+## Baseline and changes — 2026-12-04
+App Store Connect, Sep 5–Dec 3 (live since Nov 12):
+
+| Metric | Value |
+|---|---|
+| Impressions | 2.82K |
+| Product page views | 169 (155 through Dec 2) |
+| First-time downloads | 29 (redownloads 9, updates 12) |
+| Downloads by source | App Store Search 35, Browse 6, App Referrer 2 (web traffic sends almost nothing yet) |
+| Active devices | 1–3 a day from Nov 13; "Active last 30 days" 11 on Dec 3 (opt-in only, and the user's own phone doesn't share analytics, so all of it is other people) |
+| Deletions | 8 (opt-in, all from search): likely people without a Jellyfin server |
+
+Funnel: impressions → page views about 5.5%, page views → downloads about 19%. Search-result taps are the weak step.
+
+Done Dec 4 (not yet shipped or deployed):
+- **App Store header and search-result images** in `scratch/app-store-assets/` (PNG, RGB, no alpha; re-render with `assets.swift`) and as editable frames in the Wavetile Figma file (Wavetile page, "App Store / Header 3840×1646" and "App Store / Search Results 3840×2560"). Specs: header 21:9 3840×1646, safe area 1646×661 at (1097, 493); search 3:2 up to 3840×2560, safe area 2168×1030 at (836, 765); no alpha; needs iOS 27; reviewed through Asset Library, no new version needed. Uses the App Store screenshots only (no third-party podcast logos).
+- **In-app rating prompt** (`Features/ReviewPrompt.swift`): 21+ days since first use, plays on 7+ different days, once per version and 180+ days apart, and only when a song or episode ends while the app has been on screen 2+ minutes. Plus a "Rate Wavetile" row in Settings → About. Ships with the next version.
+- **Site pages** `/jellyfin-carplay`, `/jellyfin-offline-music`, `/changelog`: in the sitemap and `llms.txt`, linked from Why Wavetile, deliberately not in the header nav or on the home page yet. Comparison now names Finamp, Jellify, Manet, Finer Player, AmpFin and Dee Jellie (names only; no feature claims about them).
+
+**Keyword field** (100 bytes; words in the name and subtitle are already indexed, so don't repeat them). Current: `flac,gapless,offline,self-hosted,carplay,opml,alac,lossless,streaming,player,server,audio,library`. "streaming, player, audio, library" are crowded generic words a new app won't rank for. If the subtitle already has Jellyfin and podcast(s): `flac,gapless,offline,carplay,lossless,alac,opml,selfhosted,homelab,nas,mp3,radio,server,downloads` (97 bytes). If it doesn't: `jellyfin,podcast,flac,gapless,offline,carplay,lossless,alac,selfhosted,homelab,nas,mp3,radio,opml` (97 bytes). No competitor names.
+
+## Outreach drafts
+Posting is the user's call; check each community's self-promotion rules first.
+
+**r/jellyfin** (title): *I made Wavetile, a free Jellyfin music + podcast player for iPhone*
+> I wanted one app for my Jellyfin music and my podcasts, so I built Wavetile. It keeps a local copy of your library, so browsing is instant and works offline (tested with 50,000 tracks), plays gapless, and downloads albums and playlists as 256 kbps MP3 or the original FLAC. Podcasts are optional: directory search, OPML import, chapters, transcripts, with subscriptions synced through your Jellyfin account. CarPlay, widgets, Siri. No account, no analytics, no tracking. Free, iOS 26.1+. App Store: https://apps.apple.com/app/wavetile-music/id6826722664 · Site: https://wavetile.com · Source: https://github.com/derrellwilliams/wavetile. Feedback and bug reports welcome.
+
+**awesome-jellyfin** (pull request, music clients section; match the list's format):
+> [Wavetile](https://wavetile.com) - Native iPhone music and podcast player for Jellyfin, with offline library, gapless playback, FLAC downloads and CarPlay.
+
+**AlternativeTo** (alternative to Finamp, Manet, Plexamp-style players): *Wavetile is a free Jellyfin music player for iPhone with a podcast player built in. It keeps your library on the device for instant, offline browsing, plays gapless, downloads MP3 or original FLAC, and supports CarPlay, widgets and Siri. No account or tracking.*

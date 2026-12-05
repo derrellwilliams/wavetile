@@ -10,3 +10,4 @@ Packages/WavetileKit/.build/
 scratch/Screenshots/
 .claude/scheduled_tasks.lock
 .claude/settings.local.json
+scratch/app-store-assets/*.png

@@ -72,6 +72,9 @@ public final class AudioPlayer {
     /// A song was listened to but its stop report didn't reach Jellyfin (offline): track ID and
     /// when it was played, to be sent later.
     @ObservationIgnored public var onUnreportedPlay: ((String, Date) -> Void)?
+    /// A song or episode stopped (it ended, was skipped or replaced) after enough of it played to
+    /// count as a play (`countsAsPlay`).
+    @ObservationIgnored public var onListened: ((QueuedTrack) -> Void)?
 
     /// Returns a downloaded file for a track ID; when set, local files play instead of streams.
     @ObservationIgnored public var localFile: ((String) -> URL?)?
@@ -1060,6 +1063,7 @@ public final class AudioPlayer {
         activeEntry = nil
         let track = entry.track
         let position = currentTime
+        if Self.countsAsPlay(position: position, duration: duration) { onListened?(track) }
         if track.isEpisode {
             onEpisodeProgress?(track, position, duration)
             return

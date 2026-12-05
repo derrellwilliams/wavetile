@@ -10,7 +10,12 @@ The working checklist for engineering, App Store preparation, launch and follow-
 
 Consolidated 2026-11-06 and reorganized 2026-11-07 (tiers below, evidence and search notes split out). Historical test results are preserved, not rerun or certification of the latest build. This plan doesn't itself authorize uploads, CI setup, delegation, commits or public posts.
 
-## Current status — 2026-11-21
+## Current status — 2026-11-28
+
+Dec 4: 1.0.2 shows Ready for Distribution in App Store Connect. Organic-traffic work (rating prompt for the next version, App Store header and search images, three unlinked site pages, keyword options) is recorded in [search-optimization.md](search-optimization.md#baseline-and-changes--2026-12-04); none of it is shipped or deployed yet.
+Dec 5: App Store header (21:9) and search-results (3:2) images submitted through Asset Library (Waiting for Review, submission 5dfe4652). Not checked in Preview before submitting: once approved, check the iPad and landscape crops (the header's wave sits about 113 px below Apple's safe area). Final art is in the Figma file, with in-situ iPhone mockups at node 425:190. Version 1.0.3 started in App Store Connect: promotional text and description rewritten (library speed and "free, with no subscription, no in-app purchases and no ads" moved up; no "forever" promise, and no pricing in name, subtitle or images per guideline 2.3.7); What's New: "Rate Wavetile from Settings → About" plus fixes. Before submitting 1.0.3: TestFlight device check of the rating prompt (`-askForReview`).
+
+Nov 28: App Store Connect screenshots show version 1.0.2, build 202611211910, submitted and Waiting for Review. The screenshots do not establish whether the previously listed device and accessibility checks were completed.
 
 | Area | State |
 |---|---|
@@ -73,12 +78,12 @@ Supports a good launch; none of it blocks App Review.
 - [x] Smart App Banner enabled.
 - [x] `downloadUrl` added to JSON-LD (offers already present). Ratings only once real reviews exist.
 - [ ] Update site guides, llms.txt, README and GitHub links; update sitemap `lastmod` for changed pages.
-- [ ] Publish release notes/changelog.
+- [ ] Publish release notes/changelog. Dec 4: `/changelog` written (not deployed; confirm the 1.0.1 and 1.0.2 release months).
 - [ ] Check the support inbox and crash reports after release.
 
 ## After launch
 
 - [ ] Monitor crashes, reviews and support; prioritize a maintenance update from real findings.
-- [ ] Add an in-app rating prompt at a good moment (never first launch); reply to every review.
+- [ ] Add an in-app rating prompt at a good moment (never first launch); reply to every review. Dec 4: `ReviewPrompt` built (package tests 247/247), ships in the next version; replying to reviews still open.
 - [ ] Trademark search (USPTO classes 9, 41) and consider filing (User; planning item, not an Apple requirement).
 - [ ] Monthly (GEO): ask ChatGPT, Claude, Perplexity and Gemini "best Jellyfin music app for iPhone" and log the results.

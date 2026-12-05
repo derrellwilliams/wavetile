@@ -73,6 +73,7 @@ struct MainTabView: View {
         .task { await signedIn.downloads.observe() }
         .task { await signedIn.podcasts.run() }
         .task { await applyPodcastDebugFlags() }
+        .reviewPrompt(app.reviewPrompt)
         // On launch and return, refresh stale content (>1h) and recheck edit permissions.
         .task(id: scenePhase == .active) {
             guard scenePhase == .active else { return }
@@ -853,6 +854,8 @@ enum DebugFlags {
     static let openArtist = ProcessInfo.processInfo.arguments.contains("-openArtist")
     /// `-openSection albums` (with `-tab music`) opens that Music section.
     static let openSection = UserDefaults.standard.string(forKey: "openSection").flatMap(LibrarySection.init)
+    /// `-askForReview` skips `ReviewPrompt`'s waits: the next finished song asks for a rating.
+    static let askForReview = ProcessInfo.processInfo.arguments.contains("-askForReview")
     #else
     static let freshHome = false
     static let openSettings = false
@@ -868,6 +871,7 @@ enum DebugFlags {
     static let openLatestEpisode = false
     static let openArtist = false
     static let openSection: LibrarySection? = nil
+    static let askForReview = false
     #endif
 }
 

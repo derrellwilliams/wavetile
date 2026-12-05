@@ -22,7 +22,7 @@ ICONS=(
   check-circle cloud-slash trash download-simple
   heart heart:fill squares-four plus pencil-simple user
   microphone arrow-counter-clockwise arrow-clockwise moon list-bullets bookmark-simple bookmark-simple:fill
-  rss upload-simple gauge export clock-counter-clockwise eye-slash hand-waving radio image
+  rss upload-simple gauge export clock-counter-clockwise eye-slash hand-waving radio image star
 )
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

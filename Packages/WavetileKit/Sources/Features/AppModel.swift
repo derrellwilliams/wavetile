@@ -45,6 +45,9 @@ public final class AppModel {
     /// Set by the app target, which owns the App Shortcuts provider.
     @ObservationIgnored public var onLibraryVocabularyChanged: (() -> Void)?
 
+    /// When to ask for an App Store rating; fed by every play that counts.
+    let reviewPrompt = ReviewPrompt()
+
     /// The app's model, for entry points that don't go through SwiftUI (CarPlay, Siri).
     public private(set) static weak var current: AppModel?
 
@@ -178,6 +181,7 @@ public final class AppModel {
             await downloads?.syncPlaylists()
             self?.onLibraryVocabularyChanged?()
         }
+        player.onListened = { [weak self] _ in self?.reviewPrompt.didListen() }
         player.onUnreportedPlay = { [weak library] trackID, date in
             Task { try? await library?.database.queuePlay(trackID: trackID, at: date) }
         }
