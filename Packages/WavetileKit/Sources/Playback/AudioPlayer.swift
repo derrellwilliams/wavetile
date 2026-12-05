@@ -127,8 +127,8 @@ public final class AudioPlayer {
         /// Its own clock gives the position it stopped at. The shared `currentTime` can already
         /// belong to the next item when a gapless advance is handled.
         var item: AVPlayerItem?
-        /// Volume levelling for an HLS item (a server transcode), applied as the player's volume while it's current:
-        /// audio mixes don't apply to HLS.
+        /// Volume levelling for an HLS item (a server transcode), applied as the player's volume
+        /// while it's current: audio mixes don't apply to HLS.
         var segmentedVolume: Float?
     }
 
@@ -137,7 +137,7 @@ public final class AudioPlayer {
     private static let streamBufferSeconds: TimeInterval = 120
     private static let meteredStreamBufferSeconds: TimeInterval = 30
 
-    /// A downloaded file, timed by reading the file itself. A transcoded MP3 download is written
+    /// A downloaded song, timed by reading the file itself. A transcoded MP3 download is written
     /// by ffmpeg as it streams, so its Xing header still says 0 frames: trusted, that makes the
     /// song 0 s long and every seek lands back at 0:00. Reading a local file is quick.
     nonisolated static func localAsset(_ url: URL) -> AVURLAsset {
@@ -459,7 +459,8 @@ public final class AudioPlayer {
 
     private func makeItem(for track: QueuedTrack) -> AVPlayerItem? {
         if let file = localFile?(track.trackID) {
-            let item = AVPlayerItem(asset: Self.localAsset(file))
+            // Episodes come from their publishers with sound headers, and can be hours long.
+            let item = track.isEpisode ? AVPlayerItem(url: file) : AVPlayerItem(asset: Self.localAsset(file))
             if track.isEpisode { item.audioTimePitchAlgorithm = .timeDomain } else { level(item, gain: track.normalizationGain) }
             entries[ObjectIdentifier(item)] = Entry(track: track, playSessionID: UUID().uuidString, item: item)
             observeStatus(of: item)

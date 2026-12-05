@@ -1,18 +1,20 @@
 import AVFoundation
+import Foundation
 import Testing
 @testable import Playback
 
 /// Downloaded MP3s are Jellyfin transcodes that ffmpeg wrote as it streamed, so their Xing header
-/// still says 0 frames and 0 bytes (`Fixtures/piped-transcode.mp3` is a 10 s tone made the same
-/// way). Trusting that header made the song 0 s long, and every scrub went back to 0:00.
+/// still says 0 frames and 0 bytes (`Fixtures/piped-transcode.mp3` is a 10 s tone with the same
+/// header). AVFoundation trusted it, timed the song at 0 s, and every scrub went back to 0:00.
 @MainActor
 struct DownloadedFileSeekTests {
     let url = Bundle.module.url(forResource: "piped-transcode", withExtension: "mp3", subdirectory: "Fixtures")!
 
-    @Test func fixtureHasTheBrokenHeader() async throws {
-        // Without reading the file, AVFoundation believes the header: this is the bug.
-        let duration = try await AVURLAsset(url: url).load(.duration).seconds
-        #expect(!(duration > 9))
+    @Test func fixtureHasTheBrokenHeader() throws {
+        let data = try Data(contentsOf: url)
+        let xing = try #require(data.range(of: Data("Xing".utf8))).lowerBound
+        // Flags, then the frame and byte counts: both still 0.
+        #expect(data[(xing + 8) ..< (xing + 16)].allSatisfy { $0 == 0 })
     }
 
     @Test func localAssetReadsTheRealDuration() async throws {
@@ -21,13 +23,19 @@ struct DownloadedFileSeekTests {
     }
 
     @Test func scrubbingADownloadHolds() async throws {
-        let player = AVPlayer(playerItem: AVPlayerItem(asset: AudioPlayer.localAsset(url)))
+        let asset = AudioPlayer.localAsset(url)
+        _ = try await asset.load(.duration)
+        let item = AVPlayerItem(asset: asset)
+        let player = AVPlayer(playerItem: item)
         player.volume = 0
         player.play()
         defer { player.pause() }
-        try await Task.sleep(for: .seconds(0.5))
-        await player.seek(to: CMTime(seconds: 7, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
-        try await Task.sleep(for: .seconds(0.5))
+        for _ in 0 ..< 50 where item.status != .readyToPlay {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        try #require(item.status == .readyToPlay)
+        let finished = await player.seek(to: CMTime(seconds: 7, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        #expect(finished)
         #expect(player.currentTime().seconds >= 6.5)
     }
 }
