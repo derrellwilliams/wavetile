@@ -100,6 +100,7 @@ let package = Package(
         .testTarget(
             name: "PlaybackTests",
             dependencies: ["Playback", "JellyfinKit"],
+            resources: [.copy("Fixtures")],
             swiftSettings: serviceSettings
         ),
         .testTarget(

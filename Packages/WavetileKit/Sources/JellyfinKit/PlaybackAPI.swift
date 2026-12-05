@@ -100,19 +100,6 @@ public extension LibraryClient {
         }
     }
 
-    /// Ends the server's transcode for a stream the player dropped before reporting it stopped
-    /// (a preloaded next song, or streams dropped for a network change). An HLS transcode keeps
-    /// running until its ping timeout (about a minute) otherwise; a stop report ends it too, but
-    /// would count as a play attempt. Like every API call, it waits for the server's ID.
-    func endTranscode(playSessionID: String) async {
-        let request = Request<Void>(
-            path: "/Videos/ActiveEncodings",
-            method: .delete,
-            query: [("deviceId", identity.deviceID), ("playSessionId", playSessionID)]
-        )
-        _ = try? await client.send(request)
-    }
-
     /// Records a play that happened earlier (offline), at the time it happened. Jellyfin bumps the
     /// play count and last-played date, which drive Recently Played and Most Played.
     func markPlayed(trackID: String, at date: Date) async -> PlayReport {

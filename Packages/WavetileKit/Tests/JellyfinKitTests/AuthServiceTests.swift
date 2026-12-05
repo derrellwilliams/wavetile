@@ -162,21 +162,6 @@ struct AuthServiceTests {
         #expect(!(try #require(library.streamRequest(trackID: "track", seekable: true)?.url.absoluteString)).contains("secret-token-7f3a"))
     }
 
-    @Test func droppedStreamEndsItsTranscode() async {
-        let config = URLSessionConfiguration.ephemeral
-        config.protocolClasses = [MockURLProtocol.self]
-        let auth = AuthService(identity: service.identity, sessionConfiguration: config)
-        let session = ServerSession(serverURL: URL(string: "https://music.example")!, serverID: "srv1", serverName: "Home", userID: "u1", userName: "Test")
-        let library = LibraryClient(session: session, token: "tok", auth: auth)
-        MockURLProtocol.reset(["/Videos/ActiveEncodings": (204, "")])
-        await library.endTranscode(playSessionID: "play-1")
-        let request = MockURLProtocol.requests.last
-        #expect(request?.httpMethod == "DELETE")
-        let items = request?.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems } ?? []
-        #expect(items.contains(URLQueryItem(name: "playSessionId", value: "play-1")))
-        #expect(items.contains(URLQueryItem(name: "deviceId", value: service.identity.deviceID)))
-    }
-
     @Test func latePlayOfAMissingSongIsNotRetried() async {
         let session = ServerSession(serverURL: URL(string: "https://music.example")!, serverID: "srv1", serverName: "Home", userID: "u1", userName: "Test")
         let library = LibraryClient(session: session, token: "tok", auth: service)
