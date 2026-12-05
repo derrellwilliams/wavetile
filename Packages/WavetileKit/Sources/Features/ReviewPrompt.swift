@@ -45,7 +45,7 @@ final class ReviewPrompt {
     init(
         defaults: UserDefaults = .standard,
         version: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
-        calendar: Calendar = .current,
+        calendar: Calendar = .autoupdatingCurrent,
         now: @escaping () -> Date = Date.init
     ) {
         self.defaults = defaults
@@ -137,6 +137,8 @@ private struct ReviewPromptModifier: ViewModifier {
             .onChange(of: scenePhase, initial: true) { _, phase in
                 if phase == .active { prompt.sceneBecameActive() } else { prompt.sceneLeftForeground() }
             }
+            // Signed out: scene changes stop arriving, so the on-screen clock restarts at sign-in.
+            .onDisappear { prompt.sceneLeftForeground() }
             .task(id: prompt.isDue) {
                 guard prompt.isDue, (try? await Task.sleep(for: ReviewPrompt.delay)) != nil,
                       prompt.isDue, scenePhase == .active else { return }

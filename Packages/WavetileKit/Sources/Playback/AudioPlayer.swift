@@ -128,7 +128,7 @@ public final class AudioPlayer {
         /// belong to the next item when a gapless advance is handled.
         var item: AVPlayerItem?
         /// A server stream Jellyfin answered with HLS (it transcodes) rather than the file itself;
-        /// nil until its tracks have loaded. See `inspectStream`.
+        /// nil until its tracks have loaded (`level(_:gain:inspectsStream:)`).
         var isSegmented: Bool?
         /// Volume levelling for an HLS item, applied as the player's volume while it's current:
         /// audio mixes don't apply to HLS.
@@ -455,10 +455,11 @@ public final class AudioPlayer {
         statusObservations.removeAll()
     }
 
-    /// Ends the server transcodes behind dropped HLS (or not yet inspected) streams, which would
-    /// otherwise run on for about a minute; `endTranscode` waits for the server's ID.
+    /// Ends the server transcodes behind dropped HLS streams, which would otherwise run on for
+    /// about a minute; `endTranscode` waits for the server's ID. The current item's is also ended
+    /// by its stop report, which covers a stream dropped before its tracks loaded.
     private func endTranscodes(_ dropped: [Entry]) {
-        let sessions = dropped.filter { $0.sendsToken && $0.isSegmented != false }.map(\.playSessionID)
+        let sessions = dropped.filter { $0.sendsToken && $0.isSegmented == true }.map(\.playSessionID)
         guard !sessions.isEmpty else { return }
         let library = library
         Task { for session in sessions { await library.endTranscode(playSessionID: session) } }
@@ -528,7 +529,7 @@ public final class AudioPlayer {
         guard let item else {
             // End of queue without repeat: rewind to the last track, paused.
             guard hasQueue, player.items().isEmpty, !isSeeking, !reloadingStreams else { return }
-            reportStopped()
+            reportStopped(reachedEnd: true)
             isPlaying = false
             loadCurrent(fromStart: true)
             return
@@ -540,7 +541,7 @@ public final class AudioPlayer {
             entries.removeValue(forKey: key)
             statusObservations.removeValue(forKey: key)
         }
-        reportStopped()
+        reportStopped(reachedEnd: true)
         if entry.track.queueID == queue.automaticNext?.queueID {
             _ = queue.advanceAutomatically()
         } else {
@@ -631,7 +632,7 @@ public final class AudioPlayer {
         // End-of-episode sleep timer: the item paused at its end (actionAtItemEnd = .pause).
         // Stop, and cue up the next item without playing it.
         if sleepTimer == .endOfItem {
-            reportStopped()
+            reportStopped(reachedEnd: true)
             sleepTimer = nil
             isPlaying = false
             updateActionAtItemEnd()
@@ -642,7 +643,7 @@ public final class AudioPlayer {
         }
         // Looping one item: it pauses at its end (actionAtItemEnd = .pause); restart it as a new play.
         guard loopsCurrent, let track = queue.current else { return }
-        reportStopped()
+        reportStopped(reachedEnd: true)
         player.seek(to: .zero)
         player.play()
         didStart(track)
@@ -713,11 +714,10 @@ public final class AudioPlayer {
     public func networkChanged(strict: Bool = true) {
         guard library.session.serverURL.scheme?.lowercased() == "http",
               entries.values.contains(where: \.sendsToken) else { return }
-        // An HLS stream makes a new request every few seconds, each one a new chance to reach
-        // another machine at the server's address: it's dropped until the server proves itself,
-        // like any stream after a real network change (then reloaded where it was).
-        let keepsStreaming = !strict && !entries.values.contains { $0.sendsToken && $0.isSegmented != false }
-        guard !keepsStreaming else {
+        // HLS (a transcode) plays on too: its segment requests during the check are the same
+        // exposure as a progressive stream reconnecting, the accepted risk in docs/LAUNCH.md.
+        // Dropping it on every update restarted transcoded songs over and over on a VPN.
+        guard strict else {
             guard verifyTask == nil else { return }
             let generation = loadGeneration
             verifyTask = Task {
@@ -1102,13 +1102,15 @@ public final class AudioPlayer {
         Task { await library.reportProgress(trackID: track.trackID, playSessionID: entry.playSessionID, positionSeconds: position, isPaused: paused) }
     }
 
-    private func reportStopped() {
+    /// `reachedEnd`: the item stopped because it played to its end (a gapless advance, the end of
+    /// the queue, a loop or the end-of-episode timer), not because the listener moved on.
+    private func reportStopped(reachedEnd: Bool = false) {
         guard let entry = activeEntry else { return }
         activeEntry = nil
         let track = entry.track
         let (position, length) = stoppedClock(of: entry)
         if Self.countsAsPlay(position: position, duration: length) {
-            onListened?(track, length > 0 && position >= length - Self.finishTolerance)
+            onListened?(track, reachedEnd && length > 0 && position >= length - Self.finishTolerance)
         }
         if track.isEpisode {
             onEpisodeProgress?(track, position, length)
@@ -1124,9 +1126,12 @@ public final class AudioPlayer {
     /// How close to its end an item counts as played through.
     nonisolated static let finishTolerance: Double = 2
 
-    /// Where the stopped item is and how long it is, from the item's own clock when it has one.
+    /// Where the stopped item is and how long it is. The shared clock while the item is still the
+    /// player's current one: it already holds a seek or resume point the item hasn't reached (an
+    /// item that hasn't loaded reads 0, which would wipe an episode's saved place). The item's own
+    /// clock once the player has moved past it (a gapless advance, the end of the queue).
     private func stoppedClock(of entry: Entry) -> (position: Double, duration: Double) {
-        guard let item = entry.item else { return (currentTime, duration) }
+        guard let item = entry.item, item !== player.currentItem, item.status == .readyToPlay else { return (currentTime, duration) }
         let position = item.currentTime().seconds, length = item.duration.seconds
         return (position.isFinite ? position : currentTime, length.isFinite && length > 0 ? length : duration)
     }

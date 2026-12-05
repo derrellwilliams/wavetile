@@ -690,3 +690,22 @@ Not checked: Airplane Mode, server stopped while on Wi-Fi, leaving home, CarPlay
 ## Dependency recheck — November 24, 2026
 
 All 10 pins in `Packages/WavetileKit/Package.resolved` queried against OSV (SwiftURL batch, `api.osv.dev`): no advisories. Applied the same day (no advisory behind them; pins edited in `Package.resolved` because `swift package update` can't run in the sandbox): swift-nio 2.105.0 → 2.105.2, swift-collections 1.7.4 → 1.7.6, swift-system 1.8.1 → 1.9.0. Package tests after the bump: 242/242 passed, no runtime warnings. Not applied: Nuke 13.2.3 → 14.0.0 (major, needs a migration review). Get, GRDB 7.12.0, Inject, swift-atomics and swift-nio-transport-services are current. jellyfin-sdk-swift is pinned at 3.4.0, ahead of its latest GitHub release (3.3.0), so it is pinned to a tag or revision that is not a published release. Not checked: changelogs, Dependabot settings.
+
+
+## 1.0.3 review (high) — December 5, 2026
+
+Code review (high) of everything since 1.0.2 (`b196d39..00de809`), with these fixes applied (uncommitted):
+- Stop reports read the shared clock while the item is still current, so stopping an episode before its stream loads no longer saves 0 over its resume point. The item's own clock is used once the player has moved past it.
+- The rating prompt asks only after a real end (gapless advance, end of queue, loop, end-of-episode timer), not after a skip in the last 2 s. The on-screen clock resets at sign-out. Day keys follow time-zone changes (`autoupdatingCurrent`).
+- HLS streams keep playing through a same-interface path update while the server is re-checked, like progressive streams (dropping them restarted transcoded songs on every update). The transcode DELETE is sent only for streams known to be HLS.
+- Refuted: the token in HLS URLs. Jellyfin builds `main.m3u8` and its segment URLs from our query string, which has no token. It adds `ApiKey` only to subtitle and trickplay playlists.
+
+Results:
+- Package tests: 252/252, no runtime warnings.
+- UI tests on iPhone 18 Pro Max: 20/21, no runtime warnings (`build/Logs/Test/Test-Wavetile-2026.12.05_14-31-09--0700.xcresult`). The one failure is `testAlbumAudit` "Text clipped", the clipped track title already recorded Nov 21.
+- Simulator, transcoding forced (temporary 96k cap, reverted) with `-askForReview`:
+  - Scrubbing to 1:43 of 1:44 held, and the song advanced on its own.
+  - The rating sheet appeared about 3 s after that natural end.
+  - Paused at 5:44 of 5:44 and tapped Next: no sheet.
+
+Not checked: episode resume after a stop before load, a same-interface network change while HLS plays, and anything on a device.
