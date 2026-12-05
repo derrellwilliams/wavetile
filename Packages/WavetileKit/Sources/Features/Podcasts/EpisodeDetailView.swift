@@ -137,17 +137,7 @@ struct EpisodeDetailView: View {
             }
 
             VStack(alignment: .leading, spacing: theme.spacing.xl) {
-                VStack(spacing: theme.spacing.md) {
-                    PrimaryButton(playTitle(item), glyph: player.current?.trackID == item.id && player.isPlaying ? .pause : .play) {
-                        if player.current?.trackID == item.id { player.togglePlayPause() } else { podcasts.play(item, source: playSource) }
-                    }
-                    if item.episode.isInProgress {
-                        ProgressView(value: item.episode.progress)
-                            .tint(theme.palette.accent)
-                            .accessibilityLabel("Listened")
-                            .accessibilityValue(Text(item.episode.progress, format: .percent.precision(.fractionLength(0))))
-                    }
-                }
+                playButton(item)
 
                 if let visibleNotes, !visibleNotes.characters.isEmpty {
                     VStack(alignment: .leading, spacing: theme.spacing.sm) {
@@ -217,6 +207,40 @@ struct EpisodeDetailView: View {
                 .padding(.horizontal, -theme.spacing.screenInset)
             }
         }
+    }
+
+    /// Apple Podcasts' episode button: a started episode shows a short progress bar and the time
+    /// left inside the capsule. A full-width bar under the button read as a scrubber.
+    private func playButton(_ item: EpisodeItem) -> some View {
+        let isCurrent = player.current?.trackID == item.id
+        let showsProgress = item.episode.isInProgress && !isCurrent
+        return Button {
+            if isCurrent { player.togglePlayPause() } else { podcasts.play(item, source: playSource) }
+        } label: {
+            HStack(spacing: theme.spacing.sm) {
+                (isCurrent && player.isPlaying ? Glyph.pause : Glyph.play).image
+                    .resizable()
+                    .frame(width: 18, height: 18)
+                if showsProgress {
+                    ProgressView(value: item.episode.progress)
+                        .progressViewStyle(.linear)
+                        .tint(theme.palette.accent)
+                        .frame(width: 40)
+                    Text(EpisodeFormat.status(item.episode))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                } else {
+                    Text(playTitle(item))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.tinted)
+        .accessibilityLabel(playTitle(item))
+        .accessibilityValue(showsProgress ? EpisodeFormat.status(item.episode) : "")
     }
 
     private func playTitle(_ item: EpisodeItem) -> LocalizedStringKey {
