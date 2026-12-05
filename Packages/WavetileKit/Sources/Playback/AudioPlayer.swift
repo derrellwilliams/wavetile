@@ -127,6 +127,12 @@ public final class AudioPlayer {
         /// Its own clock gives the position it stopped at. The shared `currentTime` can already
         /// belong to the next item when a gapless advance is handled.
         var item: AVPlayerItem?
+        /// A server stream Jellyfin answered with HLS (it transcodes) rather than the file itself;
+        /// nil until its tracks have loaded. See `inspectStream`.
+        var isSegmented: Bool?
+        /// Volume levelling for an HLS item, applied as the player's volume while it's current:
+        /// audio mixes don't apply to HLS.
+        var segmentedVolume: Float?
     }
 
     /// How far ahead a streamed song buffers on an unmetered network (about 135 MB at most for
@@ -379,6 +385,7 @@ public final class AudioPlayer {
         }
         for item in preloaded {
             player.remove(item)
+            endTranscodes(entries[ObjectIdentifier(item)].map { [$0] } ?? [])
             entries.removeValue(forKey: ObjectIdentifier(item))
             statusObservations.removeValue(forKey: ObjectIdentifier(item))
         }
@@ -442,9 +449,19 @@ public final class AudioPlayer {
     }
 
     private func forgetAllItems() {
+        endTranscodes(Array(entries.values))
         player.removeAllItems()
         entries.removeAll()
         statusObservations.removeAll()
+    }
+
+    /// Ends the server transcodes behind dropped HLS (or not yet inspected) streams, which would
+    /// otherwise run on for about a minute; `endTranscode` waits for the server's ID.
+    private func endTranscodes(_ dropped: [Entry]) {
+        let sessions = dropped.filter { $0.sendsToken && $0.isSegmented != false }.map(\.playSessionID)
+        guard !sessions.isEmpty else { return }
+        let library = library
+        Task { for session in sessions { await library.endTranscode(playSessionID: session) } }
     }
 
     private func makeItem(for track: QueuedTrack) -> AVPlayerItem? {
@@ -473,7 +490,7 @@ public final class AudioPlayer {
         // doesn't reach the speakers. It applies to the preloaded next item too, which AVQueuePlayer
         // starts filling as soon as it's inserted, so the track change is covered the same way.
         item.preferredForwardBufferDuration = isMeteredNetwork?() == true ? Self.meteredStreamBufferSeconds : Self.streamBufferSeconds
-        level(item, gain: track.normalizationGain)
+        level(item, gain: track.normalizationGain, inspectsStream: true)
         entries[ObjectIdentifier(item)] = Entry(track: track, playSessionID: request.playSessionID, sendsToken: true, item: item)
         observeStatus(of: item)
         return item
@@ -481,11 +498,23 @@ public final class AudioPlayer {
 
     /// Volume levelling through the item's audio mix, so each song in a gapless run carries its
     /// own level. Only turns down: boosting a quiet song past full scale would clip.
-    private func level(_ item: AVPlayerItem, gain: Double?) {
-        guard levelsVolume, let gain, gain < 0 else { return }
-        let volume = Float(pow(10, gain / 20))
+    /// `inspectsStream`: a server stream, which also learns whether Jellyfin sent HLS (a transcode):
+    /// an HLS asset has no tracks of its own, and an audio mix doesn't apply to it.
+    private func level(_ item: AVPlayerItem, gain: Double?, inspectsStream: Bool = false) {
+        let volume = levelsVolume ? gain.flatMap { $0 < 0 ? Float(pow(10, $0 / 20)) : nil } : nil
+        guard volume != nil || inspectsStream else { return }
         Task {
-            guard let track = try? await item.asset.loadTracks(withMediaType: .audio).first else { return }
+            guard let tracks = try? await item.asset.loadTracks(withMediaType: .audio) else { return }
+            let key = ObjectIdentifier(item)
+            if inspectsStream, entries[key] != nil {
+                entries[key]?.isSegmented = tracks.isEmpty
+                if tracks.isEmpty {
+                    log.info("Stream is HLS (server transcode), levelling volume \(volume ?? 1, privacy: .public)")
+                    entries[key]?.segmentedVolume = volume
+                    if item === player.currentItem { applyItemVolume() }
+                }
+            }
+            guard let volume, let track = tracks.first else { return }
             let parameters = AVMutableAudioMixInputParameters(track: track)
             parameters.setVolume(volume, at: .zero)
             let mix = AVMutableAudioMix()
@@ -530,6 +559,7 @@ public final class AudioPlayer {
     private func didStart(_ track: QueuedTrack) {
         lastProgressReport = Date()
         activeEntry = currentEntry
+        applyItemVolume()
         if let entry = activeEntry, !track.isEpisode {
             Task { await library.reportStart(trackID: track.trackID, playSessionID: entry.playSessionID, positionSeconds: 0, isPaused: !isPlaying) }
         }
@@ -544,6 +574,11 @@ public final class AudioPlayer {
         player.defaultRate = rate
         if isPlaying, player.rate != 0, player.rate != rate { player.rate = rate }
         updateNowPlayingPlayback()
+    }
+
+    /// Levelling for an HLS item is the player's volume while that item is current (1 otherwise).
+    private func applyItemVolume() {
+        player.volume = currentEntry?.segmentedVolume ?? 1
     }
 
     private var currentEntry: Entry? {
@@ -678,7 +713,11 @@ public final class AudioPlayer {
     public func networkChanged(strict: Bool = true) {
         guard library.session.serverURL.scheme?.lowercased() == "http",
               entries.values.contains(where: \.sendsToken) else { return }
-        guard strict else {
+        // An HLS stream makes a new request every few seconds, each one a new chance to reach
+        // another machine at the server's address: it's dropped until the server proves itself,
+        // like any stream after a real network change (then reloaded where it was).
+        let keepsStreaming = !strict && !entries.values.contains { $0.sendsToken && $0.isSegmented != false }
+        guard !keepsStreaming else {
             guard verifyTask == nil else { return }
             let generation = loadGeneration
             verifyTask = Task {
@@ -700,6 +739,7 @@ public final class AudioPlayer {
         } else {
             for item in player.items() where entries[ObjectIdentifier(item)]?.sendsToken == true {
                 player.remove(item)
+                endTranscodes(entries[ObjectIdentifier(item)].map { [$0] } ?? [])
                 entries.removeValue(forKey: ObjectIdentifier(item))
                 statusObservations.removeValue(forKey: ObjectIdentifier(item))
             }

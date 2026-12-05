@@ -138,6 +138,45 @@ struct AuthServiceTests {
         #expect(library.streamRequest(trackID: "track")?.headers["Authorization"]?.contains("renewed") == true)
     }
 
+    /// Playback asks for HLS when the server has to transcode, so seeking works anywhere in the
+    /// song; downloads keep one progressive MP3 file. Neither may follow a redirect.
+    @Test func playbackStreamsAreSeekableAndDownloadsStayProgressive() throws {
+        let session = ServerSession(serverURL: URL(string: "https://music.example")!, serverID: "srv1", serverName: "Home", userID: "u1", userName: "Test")
+        let library = LibraryClient(session: session, token: "secret-token-7f3a", auth: service)
+        func query(_ request: StreamRequest?) throws -> [String: String] {
+            let url = try #require(request?.url)
+            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            return Dictionary(items.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { a, _ in a })
+        }
+        let playback = try query(library.streamRequest(trackID: "track", seekable: true))
+        #expect(playback["transcodingProtocol"] == "hls")
+        #expect(playback["transcodingContainer"] == "ts")
+        #expect(playback["audioCodec"] == "aac")
+        #expect(playback["enableRedirection"] == "false")
+        let download = try query(library.streamRequest(trackID: "track"))
+        #expect(download["transcodingProtocol"] == "http")
+        #expect(download["transcodingContainer"] == "mp3")
+        #expect(download["audioCodec"] == "mp3")
+        #expect(download["enableRedirection"] == "false")
+        // The token travels in the header, never the URL.
+        #expect(!(try #require(library.streamRequest(trackID: "track", seekable: true)?.url.absoluteString)).contains("secret-token-7f3a"))
+    }
+
+    @Test func droppedStreamEndsItsTranscode() async {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [MockURLProtocol.self]
+        let auth = AuthService(identity: service.identity, sessionConfiguration: config)
+        let session = ServerSession(serverURL: URL(string: "https://music.example")!, serverID: "srv1", serverName: "Home", userID: "u1", userName: "Test")
+        let library = LibraryClient(session: session, token: "tok", auth: auth)
+        MockURLProtocol.reset(["/Videos/ActiveEncodings": (204, "")])
+        await library.endTranscode(playSessionID: "play-1")
+        let request = MockURLProtocol.requests.last
+        #expect(request?.httpMethod == "DELETE")
+        let items = request?.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems } ?? []
+        #expect(items.contains(URLQueryItem(name: "playSessionId", value: "play-1")))
+        #expect(items.contains(URLQueryItem(name: "deviceId", value: service.identity.deviceID)))
+    }
+
     @Test func latePlayOfAMissingSongIsNotRetried() async {
         let session = ServerSession(serverURL: URL(string: "https://music.example")!, serverID: "srv1", serverName: "Home", userID: "u1", userName: "Test")
         let library = LibraryClient(session: session, token: "tok", auth: service)
