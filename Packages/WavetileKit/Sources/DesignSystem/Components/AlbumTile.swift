@@ -74,6 +74,10 @@ public struct CompactAlbumTile: View {
             // Pinned to the top when a long title makes the card (or its row) taller.
             ArtworkView(artwork)
                 .frame(width: theme.artwork.compactTileThumbnail)
+                // On the art, small, so the title keeps the card's width.
+                .overlay(alignment: .bottomTrailing) {
+                    if isDownloaded { DownloadMark(isCompact: true).padding(theme.spacing.xxs) }
+                }
                 .frame(maxHeight: .infinity, alignment: .top)
             Text(title)
                 .font(theme.typography.itemTitle)
@@ -81,13 +85,6 @@ public struct CompactAlbumTile: View {
                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 2)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if isDownloaded {
-                Glyph.downloads.image
-                    .resizable()
-                    .frame(width: theme.artwork.rowStatusIcon, height: theme.artwork.rowStatusIcon)
-                    .foregroundStyle(theme.palette.textSecondary)
-                    .accessibilityHidden(true)
-            }
         }
         .padding(.trailing, theme.spacing.sm)
         // Fills the grid row, so both cards in it are the taller one's height.
@@ -105,15 +102,21 @@ public struct CompactAlbumTile: View {
 /// grey disc, shown online and offline alike so what plays without a connection is never a guess.
 public struct DownloadMark: View {
     @Environment(\.theme) private var theme
+    private let isCompact: Bool
 
-    public init() {}
+    /// `isCompact` draws the smaller mark for a compact tile's small artwork.
+    public init(isCompact: Bool = false) {
+        self.isCompact = isCompact
+    }
 
     public var body: some View {
+        let icon = isCompact ? theme.artwork.compactDownloadMarkIcon : theme.artwork.downloadMarkIcon
+        let disc = isCompact ? theme.artwork.compactDownloadMark : theme.artwork.downloadMark
         Glyph.downloads.image
             .resizable()
-            .frame(width: theme.artwork.downloadMarkIcon, height: theme.artwork.downloadMarkIcon)
+            .frame(width: icon, height: icon)
             .foregroundStyle(theme.palette.downloadMarkIcon)
-            .frame(width: theme.artwork.downloadMark, height: theme.artwork.downloadMark)
+            .frame(width: disc, height: disc)
             .background(theme.palette.downloadMark, in: .circle)
             .accessibilityHidden(true)
     }

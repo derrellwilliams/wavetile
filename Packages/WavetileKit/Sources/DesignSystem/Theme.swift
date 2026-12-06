@@ -137,6 +137,10 @@ public struct Theme: Sendable, Identifiable, Hashable {
         public var downloadMark: CGFloat = 24
         /// The icon inside the download mark.
         public var downloadMarkIcon: CGFloat = 13
+        /// The smaller download mark on a compact tile's artwork (Home's Recently Played).
+        public var compactDownloadMark: CGFloat = 16
+        /// The icon inside the compact download mark.
+        public var compactDownloadMarkIcon: CGFloat = 9
         /// The download icon at the end of a track row.
         public var rowStatusIcon: CGFloat = 14
         /// The AirPlay icon (drawn by the system route picker) in bar capsules and the player.
