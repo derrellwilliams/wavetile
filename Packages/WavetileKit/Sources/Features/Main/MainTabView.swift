@@ -833,7 +833,7 @@ enum DebugFlags {
     #if DEBUG
     static let openSettings = ProcessInfo.processInfo.arguments.contains("-openSettings")
     static let openFirstAlbum = ProcessInfo.processInfo.arguments.contains("-openFirstAlbum")
-    /// With `-openFirstAlbum`, `-albumIndex 2` opens the third album on the first shelf.
+    /// With `-openFirstAlbum`, `-albumIndex 2` opens the third album on the first shelf (on Recently Played, only the six in its grid).
     static let albumIndex = UserDefaults.standard.integer(forKey: "albumIndex")
     /// `-autoplay` starts the album opened by `-openFirstAlbum`; `-openNowPlaying` then shows the player.
     static let autoplay = ProcessInfo.processInfo.arguments.contains("-autoplay")

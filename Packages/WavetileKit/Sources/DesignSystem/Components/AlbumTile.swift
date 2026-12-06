@@ -71,8 +71,10 @@ public struct CompactAlbumTile: View {
 
     public var body: some View {
         HStack(spacing: theme.spacing.sm) {
+            // Pinned to the top when a long title makes the card (or its row) taller.
             ArtworkView(artwork)
                 .frame(width: theme.artwork.compactTileThumbnail)
+                .frame(maxHeight: .infinity, alignment: .top)
             Text(title)
                 .font(theme.typography.itemTitle)
                 .foregroundStyle(theme.palette.textPrimary)
@@ -88,11 +90,12 @@ public struct CompactAlbumTile: View {
             }
         }
         .padding(.trailing, theme.spacing.sm)
-        .frame(minHeight: theme.artwork.compactTileThumbnail)
+        // Fills the grid row, so both cards in it are the taller one's height.
+        .frame(minHeight: theme.artwork.compactTileThumbnail, maxHeight: .infinity)
         .background(theme.palette.surface)
         .clipShape(.rect(cornerRadius: theme.radius.small, style: .continuous))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(title), \(subtitle)")
+        .accessibilityLabel([title, subtitle].filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityValue(isDownloaded ? "Downloaded" : "")
         .accessibilityIdentifier("albumTile")
     }
@@ -144,7 +147,7 @@ private struct DownloadMarked: ViewModifier {
 }
 
 #Preview("Compact") {
-    Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+    Grid(horizontalSpacing: Theme.dark.spacing.sm, verticalSpacing: Theme.dark.spacing.sm) {
         GridRow {
             CompactAlbumTile(title: "In Rainbows", subtitle: "Radiohead", artwork: .placeholder(seed: 3))
             CompactAlbumTile(title: "No Depression in Heaven", subtitle: "Midwife", artwork: .placeholder(seed: 4), isDownloaded: true)

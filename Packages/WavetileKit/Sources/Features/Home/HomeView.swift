@@ -132,7 +132,9 @@ struct HomeView: View {
                 guard !didRefresh else { return }
                 didRefresh = true
                 await model.load()
+                // Recently Played draws only its first few, so an index past them has no tile to zoom from.
                 if DebugFlags.openFirstAlbum, let shelf = model.shelves.first,
+                   shelf.kind != .recentlyPlayed || DebugFlags.albumIndex < Self.recentsGridCount,
                    let album = shelf.albums.dropFirst(DebugFlags.albumIndex).first {
                     path = NavigationPath([LibraryRoute.album(AlbumRoute(album: album, sourceID: "\(shelf.kind.rawValue)-\(album.id)"))])
                     if DebugFlags.openArtist, let artist = store.artistRoute(albumID: album.id) { path.append(artist) }
@@ -171,27 +173,34 @@ struct HomeView: View {
         }
     }
 
-    /// The first 16 by name; the Music tab has them all.
     /// Recently Played as a two-column grid of short tiles, so six fit above the fold.
+    /// A `Grid`, not a lazy one: its rows take the taller tile's height (titles wrap at large
+    /// text sizes), so the two cards in a row stay level.
     private func recentsGrid(_ shelf: HomeModel.Shelf) -> some View {
-        VStack(alignment: .leading, spacing: theme.spacing.md) {
+        let albums = Array(shelf.albums.prefix(Self.recentsGridCount))
+        return VStack(alignment: .leading, spacing: theme.spacing.md) {
             ShelfTitle(shelf.title)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: theme.spacing.sm), count: 2), spacing: theme.spacing.sm) {
-                ForEach(shelf.albums.prefix(Self.recentsGridCount)) { album in
-                    AlbumLink(
-                        album: album,
-                        context: shelf.kind.rawValue,
-                        onRemoveFromRecents: { withAnimation(theme.motion.smooth) { model.removeFromRecentlyPlayed(album.id) } },
-                        isCompact: true
-                    )
+            Grid(horizontalSpacing: theme.spacing.sm, verticalSpacing: theme.spacing.sm) {
+                ForEach(Array(stride(from: 0, to: albums.count, by: 2)), id: \.self) { start in
+                    GridRow {
+                        ForEach(albums[start..<min(start + 2, albums.count)]) { album in
+                            AlbumLink(
+                                album: album,
+                                context: shelf.kind.rawValue,
+                                onRemoveFromRecents: { withAnimation(theme.motion.smooth) { model.removeFromRecentlyPlayed(album.id) } },
+                                isCompact: true
+                            )
+                        }
+                    }
                 }
             }
         }
         .padding(.horizontal, theme.spacing.screenInset)
     }
 
-    private static let recentsGridCount = 6
+    static let recentsGridCount = 6
 
+    /// The first 16 by name; the Music tab has them all.
     private func rebuildLibraryItems() {
         libraryItems = Array(
             (playlists.map(LibraryShelfItem.playlist) + collections.map(LibraryShelfItem.collection))
