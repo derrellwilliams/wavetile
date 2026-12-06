@@ -51,6 +51,53 @@ public struct AlbumTile: View {
     }
 }
 
+/// A short tile for a two-column grid: small artwork beside a title on a surface card, so a
+/// handful of recents fit above the fold (Home's Recently Played).
+public struct CompactAlbumTile: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    private let title: String
+    private let subtitle: String
+    private let artwork: ArtworkSource
+    private let isDownloaded: Bool
+
+    /// `subtitle` isn't drawn (there's room for the title only) but VoiceOver reads it.
+    public init(title: String, subtitle: String, artwork: ArtworkSource, isDownloaded: Bool = false) {
+        self.title = title
+        self.subtitle = subtitle
+        self.artwork = artwork
+        self.isDownloaded = isDownloaded
+    }
+
+    public var body: some View {
+        HStack(spacing: theme.spacing.sm) {
+            ArtworkView(artwork)
+                .frame(width: theme.artwork.compactTileThumbnail)
+            Text(title)
+                .font(theme.typography.itemTitle)
+                .foregroundStyle(theme.palette.textPrimary)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 2)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if isDownloaded {
+                Glyph.downloads.image
+                    .resizable()
+                    .frame(width: theme.artwork.rowStatusIcon, height: theme.artwork.rowStatusIcon)
+                    .foregroundStyle(theme.palette.textSecondary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.trailing, theme.spacing.sm)
+        .frame(minHeight: theme.artwork.compactTileThumbnail)
+        .background(theme.palette.surface)
+        .clipShape(.rect(cornerRadius: theme.radius.small, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title), \(subtitle)")
+        .accessibilityValue(isDownloaded ? "Downloaded" : "")
+        .accessibilityIdentifier("albumTile")
+    }
+}
+
 /// Marks artwork whose album, playlist or collection plays offline: the download icon on a dark
 /// grey disc, shown online and offline alike so what plays without a connection is never a guess.
 public struct DownloadMark: View {
@@ -93,5 +140,15 @@ private struct DownloadMarked: ViewModifier {
         AlbumTile(title: "Kid A", subtitle: "Radiohead", artwork: .placeholder(seed: 4), isDownloaded: true)
     }
     .frame(width: 336)
+    .padding()
+}
+
+#Preview("Compact") {
+    Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+        GridRow {
+            CompactAlbumTile(title: "In Rainbows", subtitle: "Radiohead", artwork: .placeholder(seed: 3))
+            CompactAlbumTile(title: "No Depression in Heaven", subtitle: "Midwife", artwork: .placeholder(seed: 4), isDownloaded: true)
+        }
+    }
     .padding()
 }

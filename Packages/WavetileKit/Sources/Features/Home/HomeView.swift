@@ -69,14 +69,12 @@ struct HomeView: View {
                         if shelf.kind == .recentlyAdded {
                             libraryShelves
                         }
-                        ShelfSection(shelf.title, items: shelf.albums) { album in
-                            AlbumLink(
-                                album: album,
-                                context: shelf.kind.rawValue,
-                                onRemoveFromRecents: shelf.kind == .recentlyPlayed
-                                    ? { withAnimation(theme.motion.smooth) { model.removeFromRecentlyPlayed(album.id) } }
-                                    : nil
-                            )
+                        if shelf.kind == .recentlyPlayed {
+                            recentsGrid(shelf)
+                        } else {
+                            ShelfSection(shelf.title, items: shelf.albums) { album in
+                                AlbumLink(album: album, context: shelf.kind.rawValue)
+                            }
                         }
                         if shelf.kind == podcastAnchor {
                             podcastUpNextShelf
@@ -174,6 +172,26 @@ struct HomeView: View {
     }
 
     /// The first 16 by name; the Music tab has them all.
+    /// Recently Played as a two-column grid of short tiles, so six fit above the fold.
+    private func recentsGrid(_ shelf: HomeModel.Shelf) -> some View {
+        VStack(alignment: .leading, spacing: theme.spacing.md) {
+            ShelfTitle(shelf.title)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: theme.spacing.sm), count: 2), spacing: theme.spacing.sm) {
+                ForEach(shelf.albums.prefix(Self.recentsGridCount)) { album in
+                    AlbumLink(
+                        album: album,
+                        context: shelf.kind.rawValue,
+                        onRemoveFromRecents: { withAnimation(theme.motion.smooth) { model.removeFromRecentlyPlayed(album.id) } },
+                        isCompact: true
+                    )
+                }
+            }
+        }
+        .padding(.horizontal, theme.spacing.screenInset)
+    }
+
+    private static let recentsGridCount = 6
+
     private func rebuildLibraryItems() {
         libraryItems = Array(
             (playlists.map(LibraryShelfItem.playlist) + collections.map(LibraryShelfItem.collection))

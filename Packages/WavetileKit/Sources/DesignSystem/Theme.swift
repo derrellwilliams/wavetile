@@ -131,6 +131,8 @@ public struct Theme: Sendable, Identifiable, Hashable {
         /// Leading thumbnail in track rows.
         public var rowThumbnail: CGFloat = 44
         public var miniPlayerThumbnail: CGFloat = 36
+        /// Artwork in a compact tile (Home's Recently Played grid).
+        public var compactTileThumbnail: CGFloat = 56
         /// The download mark's disc in a tile's top-right corner (what plays offline).
         public var downloadMark: CGFloat = 24
         /// The icon inside the download mark.

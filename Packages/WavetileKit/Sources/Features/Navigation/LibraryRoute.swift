@@ -112,16 +112,30 @@ struct AlbumLink: View {
     var onRemoveFromRecents: (() -> Void)?
     /// Adds "Remove from Collection" to the long-press menu (a collection's own page).
     var onRemoveFromCollection: (() -> Void)?
+    /// A short tile for a two-column grid (Home's Recently Played) instead of the shelf tile.
+    var isCompact = false
 
     var body: some View {
         let route = AlbumRoute(album: album, sourceID: "\(context)-\(album.id)")
+        let isDownloaded = downloads.available.albumIDs.contains(album.id)
         NavigationLink(value: LibraryRoute.album(route)) {
-            AlbumTile(
-                title: album.title,
-                subtitle: album.artist,
-                artwork: store.artwork(itemID: album.id, tag: album.imageTag, maxPixelWidth: 480),
-                isDownloaded: downloads.available.albumIDs.contains(album.id)
-            )
+            Group {
+                if isCompact {
+                    CompactAlbumTile(
+                        title: album.title,
+                        subtitle: album.artist,
+                        artwork: store.artwork(itemID: album.id, tag: album.imageTag, maxPixelWidth: 168),
+                        isDownloaded: isDownloaded
+                    )
+                } else {
+                    AlbumTile(
+                        title: album.title,
+                        subtitle: album.artist,
+                        artwork: store.artwork(itemID: album.id, tag: album.imageTag, maxPixelWidth: 480),
+                        isDownloaded: isDownloaded
+                    )
+                }
+            }
             .zoomSource(route.sourceID, in: zoom)
         }
         .buttonStyle(.pressable)
