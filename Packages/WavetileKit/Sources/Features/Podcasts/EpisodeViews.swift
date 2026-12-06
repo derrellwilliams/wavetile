@@ -96,7 +96,7 @@ struct EpisodePlayButton: View {
                         .frame(width: 28)
                 }
                 Text(isCurrent ? liveStatus : EpisodeFormat.status(item.episode))
-                    .monospacedDigit()
+                    .font(theme.typography.mono(.caption))
             }
         }
         .buttonStyle(.tinted(.small))

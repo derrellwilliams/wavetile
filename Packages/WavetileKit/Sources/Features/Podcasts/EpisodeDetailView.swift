@@ -210,37 +210,29 @@ struct EpisodeDetailView: View {
     }
 
     /// Apple Podcasts' episode button: a started episode shows a short progress bar and the time
-    /// left inside the capsule. A full-width bar under the button read as a scrubber.
+    /// left inside the capsule (a full-width bar under it read as a scrubber). The loaded episode
+    /// reads the player's clock; with no known length it's a plain Resume.
     private func playButton(_ item: EpisodeItem) -> some View {
         let isCurrent = player.current?.trackID == item.id
-        let showsProgress = item.episode.isInProgress && !isCurrent
-        return Button {
+        let listened = listened(item, isCurrent: isCurrent)
+        let timeLeft = listened.map { "\(EpisodeFormat.length($0.remaining)) left" }
+        let title = timeLeft.map { LocalizedStringKey($0) } ?? playTitle(item)
+        return PrimaryButton(title, glyph: isCurrent && player.isPlaying ? .pause : .play, progress: listened?.progress) {
             if isCurrent { player.togglePlayPause() } else { podcasts.play(item, source: playSource) }
-        } label: {
-            HStack(spacing: theme.spacing.sm) {
-                (isCurrent && player.isPlaying ? Glyph.pause : Glyph.play).image
-                    .resizable()
-                    .frame(width: 18, height: 18)
-                if showsProgress {
-                    ProgressView(value: item.episode.progress)
-                        .progressViewStyle(.linear)
-                        .tint(theme.palette.accent)
-                        .frame(width: 40)
-                    Text(EpisodeFormat.status(item.episode))
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                } else {
-                    Text(playTitle(item))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                }
-            }
-            .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.tinted)
         .accessibilityLabel(playTitle(item))
-        .accessibilityValue(showsProgress ? EpisodeFormat.status(item.episode) : "")
+        .accessibilityValue(timeLeft ?? "")
+    }
+
+    /// How far in and how long is left, when the episode is started and its length known.
+    private func listened(_ item: EpisodeItem, isCurrent: Bool) -> (progress: Double, remaining: Double)? {
+        if isCurrent {
+            // A stream that hasn't loaded can report NaN or infinity.
+            guard player.duration.isFinite, player.currentTime.isFinite, player.duration > 0, player.currentTime > 0 else { return nil }
+            return (player.currentTime / player.duration, max(player.duration - player.currentTime, 0))
+        }
+        guard item.episode.isInProgress, let remaining = item.episode.remaining else { return nil }
+        return (item.episode.progress, remaining)
     }
 
     private func playTitle(_ item: EpisodeItem) -> LocalizedStringKey {

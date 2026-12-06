@@ -95,18 +95,24 @@ public extension ButtonStyle where Self == TextButtonStyle {
 }
 
 /// A full-width tinted capsule with an optional leading glyph: the main action on a screen.
-/// Swaps the label for a spinner while `isWorking`.
+/// Swaps the label for a spinner while `isWorking`. With `progress` (0...1) it's Apple Podcasts'
+/// resume button: a short bar after the glyph, and the title (the time left) in the mono face.
 public struct PrimaryButton: View {
     @Environment(\.theme) private var theme
     private let title: LocalizedStringKey
     private let glyph: Glyph?
     private let isWorking: Bool
+    private let progress: Double?
     private let action: () -> Void
 
-    public init(_ title: LocalizedStringKey, glyph: Glyph? = nil, isWorking: Bool = false, action: @escaping () -> Void) {
+    /// The progress bar's width; short, so it reads as a status and not a scrubber.
+    private static let progressWidth: CGFloat = 40
+
+    public init(_ title: LocalizedStringKey, glyph: Glyph? = nil, isWorking: Bool = false, progress: Double? = nil, action: @escaping () -> Void) {
         self.title = title
         self.glyph = glyph
         self.isWorking = isWorking
+        self.progress = progress.map { $0.isFinite ? min(max($0, 0), 1) : 0 }
         self.action = action
     }
 
@@ -117,7 +123,15 @@ public struct PrimaryButton: View {
                     glyph?.image
                         .resizable()
                         .frame(width: 18, height: 18)
+                    if let progress {
+                        ProgressView(value: progress)
+                            .progressViewStyle(.linear)
+                            .tint(theme.palette.accent)
+                            .frame(width: Self.progressWidth)
+                            .accessibilityHidden(true)
+                    }
                     Text(title)
+                        .font(progress == nil ? nil : theme.typography.mono(.body))
                         // Shrinks a little rather than truncating in a crowded row or at large text sizes.
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
