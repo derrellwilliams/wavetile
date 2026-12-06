@@ -74,8 +74,8 @@ public struct CompactAlbumTile: View {
             // Pinned to the top when a long title makes the card (or its row) taller.
             ArtworkView(artwork)
                 .frame(width: theme.artwork.compactTileThumbnail)
-                // On the art, small, so the title keeps the card's width.
-                .overlay(alignment: .bottomTrailing) {
+                // On the art, small, so the title keeps the card's width; top-right like every tile.
+                .overlay(alignment: .topTrailing) {
                     if isDownloaded { DownloadMark(isCompact: true).padding(theme.spacing.xxs) }
                 }
                 .frame(maxHeight: .infinity, alignment: .top)
