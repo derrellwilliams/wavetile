@@ -32,7 +32,7 @@ Archive and export are not on the allow list, so each asks for approval.
 
 Once `** EXPORT SUCCEEDED **` shows, record it (the "Docs: … uploaded to TestFlight" step). Edit the files; don't commit unless the user asks.
 
-1. `docs/LAUNCH.md`, the release table row for the current version (`CFBundleShortVersionString`/`MARKETING_VERSION` in `project.yml`): add one sentence in the existing style: `Nov DD: build <number> (<short-hash>) replaces it: <what changed, user-visible>`. If the version train is new (the last one was approved), add a row instead. Keep what's already there; don't rewrite earlier builds.
+1. `docs/LAUNCH.md`, the release table row for the current version (`CFBundleShortVersionString`/`MARKETING_VERSION` in `project.yml`): add one sentence in the existing style: `<Mon DD>: build <number> (<short-hash>) replaces it: <what changed, user-visible>`. If the version train is new (the last one was approved), add a row instead. Keep what's already there; don't rewrite earlier builds.
 2. Same row: end with the device check to run before submitting (what to verify on TestFlight), if the changes need one.
 3. `docs/qa-evidence.md`: add a dated section only if a regression or UI run happened this session; copy the heading style (`## <Topic> — <Month D>, <year>`) and the result counts from the run.
 4. `CLAUDE.md`: only if behavior it documents changed (the "Release planning" paragraph rarely needs a touch). Don't add release-log lines.
