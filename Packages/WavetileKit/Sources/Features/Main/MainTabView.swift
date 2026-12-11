@@ -336,7 +336,8 @@ private struct BarWave: View {
 }
 
 /// Profile button at top left, a tinted circle like every other bar button. With a profile
-/// picture on the server, the picture replaces the icon.
+/// picture on the server, the picture replaces the icon, on the same circle (flat where the
+/// bar's icons are flat).
 struct ProfileButton: View {
     @Environment(\.theme) private var theme
     @Environment(\.openProfile) private var openProfile
@@ -346,8 +347,7 @@ struct ProfileButton: View {
         Button(action: openProfile) {
             if library?.avatarURL != nil {
                 AvatarPicture(size: theme.artwork.barAvatar, glyphSize: theme.artwork.airPlayIcon)
-                    .frame(width: TintedBar.size, height: TintedBar.size)
-                    .contentShape(.circle)
+                    .modifier(BarButtonShape(shape: .circle, width: TintedBar.size))
             } else {
                 TintedBarIcon(glyph: .user)
             }

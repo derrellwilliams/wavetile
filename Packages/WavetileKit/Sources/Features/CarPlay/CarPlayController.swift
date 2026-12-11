@@ -307,11 +307,12 @@ public final class CarPlayController {
         loadImage(item, url: url)
     }
 
-    /// A generated cover for a playlist without server art, at CarPlay's list-image size, in
-    /// the dark palette (too small for a caption).
+    /// A generated cover for a playlist without server art, at CarPlay's list-image size (too
+    /// small for a caption), in the car's appearance: Vellum when CarPlay is light, else Wavetile.
     private func loadCover(_ item: CPListItem, seed: String) {
+        let dark = interface.carTraitCollection.userInterfaceStyle != .light
         Task {
-            if let image = await CoverArt.image(seed: seed, pixels: 180, scale: 2, dark: true) { item.setImage(UIImage(cgImage: image)) }
+            if let image = await CoverArt.image(seed: seed, pixels: 180, scale: 2, dark: dark) { item.setImage(UIImage(cgImage: image)) }
         }
     }
 

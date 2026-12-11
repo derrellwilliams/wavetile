@@ -95,10 +95,15 @@ final class HomeModel {
         (shelves.first { $0.kind == .recentlyPlayed }?.albums.count ?? 0) < 6
     }
 
-    /// Rediscover, minus anything already in Recently Played or Heavy Rotation; hidden under four.
+    /// Rediscover, minus anything already on screen above it: the Recently Played tiles the grid
+    /// draws, Heavy Rotation, and the first spotlight (directly above). Hidden under four.
     var rediscover: [AlbumSummary] {
         guard !DebugFlags.freshHome else { return [] }
-        let shown = Set(shelves.lazy.filter { $0.kind != .recentlyAdded }.flatMap(\.albums).map(\.id))
+        let recents = shelves.first { $0.kind == .recentlyPlayed }?.albums ?? []
+        let others = shelves.lazy.filter { $0.kind != .recentlyAdded && $0.kind != .recentlyPlayed }.flatMap(\.albums)
+        let shown = Set(recents.prefix(Self.recentsLayout(count: recents.count).count).map(\.id))
+            .union(others.map(\.id))
+            .union((spotlights.first?.albums ?? []).map(\.id))
         let albums = rediscoverPicks.filter { !shown.contains($0.id) }.prefix(16)
         return albums.count < 4 ? [] : Array(albums)
     }

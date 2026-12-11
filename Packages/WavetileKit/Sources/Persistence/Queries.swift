@@ -44,12 +44,17 @@ public extension LibraryDatabase {
     }
 
     /// Albums with a song by this artist where someone else is the album artist (compilations,
-    /// features, soundtracks), newest first.
+    /// features, soundtracks), newest first. Tracks only `trackArtist` and `album`: the track pass
+    /// of a sync writes `track` page by page, and re-running this join for each page is wasted
+    /// (a track's artists change only through `trackArtist`).
     func appearsOnAlbums(artistID: String) -> ValueObservation<ValueReducers.Fetch<[AlbumRecord]>> {
-        ValueObservation.tracking { db in try Self.appearsOnAlbums(artistID: artistID, in: db) }
+        ValueObservation.tracking(region: Table("trackArtist"), Table("album")) { db in
+            try Self.appearsOnAlbums(artistID: artistID, in: db)
+        }
     }
 
-    static func appearsOnAlbums(artistID: String, in db: Database) throws -> [AlbumRecord] {
+    /// `limit` caps the list; nil for all.
+    static func appearsOnAlbums(artistID: String, limit: Int? = nil, in db: Database) throws -> [AlbumRecord] {
         try AlbumRecord.fetchAll(db, sql: """
             SELECT album.* FROM album
             WHERE album.artistID IS NOT ?
@@ -58,7 +63,8 @@ public extension LibraryDatabase {
                 WHERE trackArtist.artistID = ?
               )
             ORDER BY album.year DESC, album.sortTitle
-            """, arguments: [artistID, artistID])
+            LIMIT ?
+            """, arguments: [artistID, artistID, limit ?? -1])
     }
 
     func album(id: String) throws -> AlbumRecord? {

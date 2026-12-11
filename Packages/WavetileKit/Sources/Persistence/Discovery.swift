@@ -87,8 +87,9 @@ public extension LibraryDatabase {
                 let albums = try AlbumRecord.filter(Column("artistID") == artist.id)
                     .order(Column("year").desc, Column("sortTitle"))
                     .fetchAll(db)
-                // Their own albums, then the ones they appear on.
-                return (artist, albums + (try Self.appearsOnAlbums(artistID: artist.id, in: db)))
+                // Their own albums, then up to ten they appear on, so a prolific guest's shelf
+                // stays a shelf.
+                return (artist, albums + (try Self.appearsOnAlbums(artistID: artist.id, limit: 10, in: db)))
             }
         }
     }

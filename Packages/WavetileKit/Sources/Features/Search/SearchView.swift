@@ -128,8 +128,8 @@ struct SearchView: View {
             .foregroundStyle(theme.palette.textPrimary)
             .accessibilityAddTraits(.isHeader)
             // The system's large-title row, not the grid: it has to match the other tabs' UIKit titles.
-            .frame(maxWidth: .infinity, minHeight: 65, alignment: .leading) // grid-lint: allow
-            .padding(.bottom, 10) // grid-lint: allow
+            .frame(maxWidth: .infinity, minHeight: 65, alignment: .leading) // grid-lint: allow (the system large-title row height)
+            .padding(.bottom, 10) // grid-lint: allow (the system large-title bottom inset)
             .padding(.horizontal, theme.spacing.screenInset)
     }
 

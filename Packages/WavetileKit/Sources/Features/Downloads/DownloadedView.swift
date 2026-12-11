@@ -205,10 +205,19 @@ extension LibraryStore {
     }
 
     /// A download's art: an album's own, or the cover of a playlist, collection or Favorites
-    /// (server art, or the generated one).
+    /// (server art, or the generated one). Playlists and collections still in the library use
+    /// their record, so the generated cover's caption (name and date) matches their own pages.
     func artwork(for download: DownloadCollectionRecord, maxPixelWidth: Int) -> ArtworkSource {
-        download.kind == .album
-            ? artwork(itemID: download.id, tag: download.imageTag, maxPixelWidth: maxPixelWidth)
-            : cover(for: download.id, tag: download.imageTag, name: download.name, maxPixelWidth: maxPixelWidth)
+        switch download.kind {
+        case .album:
+            return artwork(itemID: download.id, tag: download.imageTag, maxPixelWidth: maxPixelWidth)
+        case .playlist:
+            if let playlist = try? database.playlist(id: download.id) { return cover(for: playlist, maxPixelWidth: maxPixelWidth) }
+        case .collection:
+            if let collection = try? database.collection(id: download.id) { return cover(for: collection, maxPixelWidth: maxPixelWidth) }
+        case .favorites:
+            break
+        }
+        return cover(for: download.id, tag: download.imageTag, name: download.name, maxPixelWidth: maxPixelWidth)
     }
 }
