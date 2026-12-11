@@ -22,20 +22,20 @@ struct PlaylistsView: View {
     var body: some View {
         ScrollView {
             LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: theme.artwork.shelfTileWidth - 8), spacing: theme.spacing.lg)],
+                columns: theme.grid.coverColumns(theme.grid.halfCover),
                 alignment: .leading,
-                spacing: theme.spacing.xl
+                spacing: theme.grid.gutter
             ) {
                 ForEach(playlists) { playlist in
                     NavigationLink(value: LibraryRoute.playlist(playlist)) {
                         VStack(alignment: .leading, spacing: theme.spacing.xs) {
-                            ArtworkView(store.cover(for: playlist.id, tag: playlist.imageTag, maxPixelWidth: 480))
+                            ArtworkView(store.cover(for: playlist, maxPixelWidth: 480))
                                 .downloadMarked(downloads.available.playlistIDs.contains(playlist.id))
                             Text(playlist.name)
-                                .font(theme.typography.itemTitle)
+                                .textStyle(.itemTitle)
                                 .foregroundStyle(theme.palette.textPrimary)
                             Text("\(playlist.trackCount) song\(playlist.trackCount == 1 ? "" : "s")")
-                                .font(theme.typography.itemMetadata)
+                                .textStyle(.itemMetadata)
                                 .foregroundStyle(theme.palette.textSecondary)
                         }
                         .lineLimit(1)
@@ -51,7 +51,8 @@ struct PlaylistsView: View {
                 }
             }
             .padding(.horizontal, theme.spacing.screenInset)
-            .padding(.vertical, theme.spacing.lg)
+            .padding(.top, theme.grid.headSpace)
+            .padding(.bottom, theme.grid.tailSpace)
         }
         .overlay(alignment: .top) {
             if playlists.isEmpty {
@@ -63,7 +64,7 @@ struct PlaylistsView: View {
                         showNew = true
                     }
                     .requiresServer()
-                    .padding(.top, theme.spacing.lg)
+                    .padding(.top, theme.grid.lines(1))
                 }
             }
         }
@@ -141,9 +142,9 @@ struct PlaylistDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: theme.spacing.xl) {
+            VStack(spacing: theme.grid.lines(1)) {
                 VStack(spacing: theme.spacing.md) {
-                    ArtworkHero(artwork: store.cover(for: playlist.id, tag: playlist.imageTag, maxPixelWidth: 1320))
+                    ArtworkHero(artwork: store.cover(for: playlist, maxPixelWidth: 1320))
                     DetailHeader(playlist.name, metadata: "\(playlist.trackCount) songs · \(Duration.milliseconds(playlist.durationMs).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated)))")
                 }
 
@@ -169,7 +170,7 @@ struct PlaylistDetailView: View {
                     }
                 }
             }
-            .padding(.bottom, theme.spacing.xxl)
+            .padding(.bottom, theme.grid.tailSpace)
         }
         // Full-bleed art: no bar background or blur band under the navigation bar.
         .detailPageChrome()
@@ -295,6 +296,7 @@ private struct PlaylistEditor: View {
                         leading: .artwork(store.artwork(itemID: item.track.albumID, tag: item.track.albumImageTag, maxPixelWidth: 144))
                     )
                     .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 }
                 .onMove(perform: move)
                 .onDelete(perform: delete)

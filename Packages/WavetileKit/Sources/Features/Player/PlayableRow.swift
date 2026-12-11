@@ -72,9 +72,11 @@ struct PlayableRow<Label: View>: View {
                 Menu { menuItems } label: {
                     Glyph.more.image
                         .resizable()
-                        .frame(width: 20, height: 20)
+                        // One body line tall, centered in the tap target (album pages offset the
+                        // trailing inset by the difference, so the glyph meets the margin).
+                        .frame(width: Theme.TextStyle.body.lineHeight, height: Theme.TextStyle.body.lineHeight)
                         .foregroundStyle(theme.palette.textSecondary)
-                        .frame(width: 44, height: 44)
+                        .frame(width: theme.grid.minTapTarget, height: theme.grid.minTapTarget)
                         .contentShape(.rect)
                 }
                 .accessibilityLabel(moreLabel)

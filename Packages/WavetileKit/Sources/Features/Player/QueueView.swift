@@ -61,5 +61,6 @@ struct QueueView: View {
             isPlaying: isPlaying
         )
         .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
     }
 }

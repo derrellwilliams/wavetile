@@ -14,15 +14,16 @@ struct GenresView: View {
             NavigationLink(value: LibraryRoute.genre(genre.genre)) {
                 HStack {
                     Text(genre.genre)
-                        .font(theme.typography.body)
+                        .textStyle(.body)
                         .foregroundStyle(theme.palette.textPrimary)
                     Spacer()
                     Text("\(genre.albumCount)")
-                        .font(theme.typography.itemMetadata)
+                        .textStyle(.itemMetadata)
                         .foregroundStyle(theme.palette.textSecondary)
                 }
             }
             .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
         }
         .listStyle(.plain)
         .overlay {

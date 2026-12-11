@@ -112,7 +112,7 @@ struct AlbumLink: View {
     var onRemoveFromRecents: (() -> Void)?
     /// Adds "Remove from Collection" to the long-press menu (a collection's own page).
     var onRemoveFromCollection: (() -> Void)?
-    /// A short tile for a two-column grid (Home's Recently Played) instead of the shelf tile.
+    /// Artwork alone, for a two-row grid (Home's Recently Played), instead of the shelf tile.
     var isCompact = false
 
     var body: some View {
@@ -124,7 +124,7 @@ struct AlbumLink: View {
                     CompactAlbumTile(
                         title: album.title,
                         subtitle: album.artist,
-                        artwork: store.artwork(itemID: album.id, tag: album.imageTag, maxPixelWidth: 168),
+                        artwork: store.artwork(itemID: album.id, tag: album.imageTag, maxPixelWidth: 480),
                         isDownloaded: isDownloaded
                     )
                 } else {

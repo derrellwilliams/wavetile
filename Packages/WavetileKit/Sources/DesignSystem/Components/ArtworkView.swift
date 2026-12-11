@@ -9,8 +9,9 @@ public enum ArtworkSource: Hashable, Sendable {
     /// It's downsampled to `maxPixelWidth` on decode so lists don't hold full-size bitmaps.
     case unsized(URL?, maxPixelWidth: Int)
     case placeholder(seed: Int)
-    /// Generated playlist and collection covers (`CoverArt`), drawn on device from a seed.
-    case generated(seed: String)
+    /// Generated playlist and collection covers (`CoverArt`), drawn on device from a seed, with
+    /// the list's name and date in the tail.
+    case generated(seed: String, caption: CoverArt.Caption = .init())
 
     /// Builds a sized request URL for the rendered point size × screen scale.
     public typealias URLProvider = @Sendable (_ pixelWidth: Int) -> URL?
@@ -67,8 +68,8 @@ public struct ArtworkView: View {
                     .onCompletion { report($0) }
                 case .placeholder:
                     loadingSurface(showsFallback: true)
-                case let .generated(seed):
-                    GeneratedCover(seed: seed)
+                case let .generated(seed, caption):
+                    GeneratedCover(seed: seed, caption: caption)
                 }
             }
             .clipShape(shape)

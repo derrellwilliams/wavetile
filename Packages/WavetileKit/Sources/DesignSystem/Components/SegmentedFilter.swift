@@ -22,7 +22,7 @@ public struct SegmentedFilter<Value: Hashable>: View {
                     withAnimation(theme.motion.snappy) { selection = option.value }
                 } label: {
                     Text(option.title)
-                        .font(theme.typography.itemTitle)
+                        .textStyle(.itemTitle)
                         .foregroundStyle(isSelected ? theme.palette.textPrimary : theme.palette.textSecondary)
                         .frame(maxWidth: .infinity, minHeight: 36)
                         .background {
@@ -38,7 +38,7 @@ public struct SegmentedFilter<Value: Hashable>: View {
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
-        .padding(theme.spacing.xxs)
+        .padding(theme.spacing.xs)
         .background(theme.palette.tint, in: .capsule)
         .sensoryFeedback(.selection, trigger: selection)
     }

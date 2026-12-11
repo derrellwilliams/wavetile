@@ -21,20 +21,20 @@ struct CollectionsView: View {
     var body: some View {
         ScrollView {
             LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: theme.artwork.shelfTileWidth - 8), spacing: theme.spacing.lg)],
+                columns: theme.grid.coverColumns(theme.grid.halfCover),
                 alignment: .leading,
-                spacing: theme.spacing.xl
+                spacing: theme.grid.gutter
             ) {
                 ForEach(collections) { collection in
                     NavigationLink(value: LibraryRoute.collection(collection)) {
                         VStack(alignment: .leading, spacing: theme.spacing.xs) {
-                            ArtworkView(store.cover(for: collection.id, tag: collection.imageTag, maxPixelWidth: 480))
+                            ArtworkView(store.cover(for: collection, maxPixelWidth: 480))
                                 .downloadMarked(downloads.available.collectionIDs.contains(collection.id))
                             Text(collection.name)
-                                .font(theme.typography.itemTitle)
+                                .textStyle(.itemTitle)
                                 .foregroundStyle(theme.palette.textPrimary)
                             Text("\(collection.albumCount) album\(collection.albumCount == 1 ? "" : "s")")
-                                .font(theme.typography.itemMetadata)
+                                .textStyle(.itemMetadata)
                                 .foregroundStyle(theme.palette.textSecondary)
                         }
                         .lineLimit(1)
@@ -50,7 +50,8 @@ struct CollectionsView: View {
                 }
             }
             .padding(.horizontal, theme.spacing.screenInset)
-            .padding(.vertical, theme.spacing.lg)
+            .padding(.top, theme.grid.headSpace)
+            .padding(.bottom, theme.grid.tailSpace)
         }
         .overlay(alignment: .top) {
             if !store.hasSyncedOnce, collections.isEmpty {
@@ -61,7 +62,7 @@ struct CollectionsView: View {
                     showNew = true
                 }
                 .requiresServer()
-                .padding(.top, theme.spacing.lg)
+                .padding(.top, theme.grid.lines(1))
             }
         }
         .themedBackground()
@@ -136,16 +137,16 @@ struct CollectionDetailView: View {
         ScrollView {
             VStack(spacing: 0) {
                 VStack(spacing: theme.spacing.md) {
-                    ArtworkHero(artwork: store.cover(for: collection.id, tag: collection.imageTag, maxPixelWidth: 1320))
+                    ArtworkHero(artwork: store.cover(for: collection, maxPixelWidth: 1320))
                     DetailHeader(collection.name, metadata: "\(collection.albumCount) album\(collection.albumCount == 1 ? "" : "s")")
                 }
                 if loaded, albums.isEmpty {
                     emptyState
                 }
                 LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: theme.artwork.shelfTileWidth - 8), spacing: theme.spacing.lg)],
+                    columns: theme.grid.coverColumns(theme.grid.halfCover),
                     alignment: .leading,
-                    spacing: theme.spacing.xl
+                    spacing: theme.grid.gutter
                 ) {
                     ForEach(albums) { album in
                         AlbumLink(album: album.summary, context: "collection", onRemoveFromCollection: {
@@ -161,9 +162,9 @@ struct CollectionDetailView: View {
                     }
                 }
                 .padding(.horizontal, theme.spacing.screenInset)
-                .padding(.vertical, theme.spacing.lg)
+                .padding(.top, theme.grid.headSpace)
             }
-            .padding(.bottom, theme.spacing.xxl)
+            .padding(.bottom, theme.grid.tailSpace)
         }
         // Full-bleed art: no bar background or blur band under the navigation bar.
         .detailPageChrome()
@@ -268,6 +269,6 @@ struct CollectionDetailView: View {
             showPicker = true
         }
         .requiresServer()
-        .padding(.top, theme.spacing.lg)
+        .padding(.top, theme.grid.lines(1))
     }
 }

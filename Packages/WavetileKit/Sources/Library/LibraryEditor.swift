@@ -153,7 +153,7 @@ public struct LibraryEditor: Sendable {
             try CollectionRecord.deleteOne(db, key: id)
             try CollectionRecord(
                 id: newID, name: name, sortName: SortKey.make(name), imageTag: nil,
-                albumCount: albumIDs.count, generation: old?.generation ?? 0
+                albumCount: albumIDs.count, generation: old?.generation ?? 0, dateCreated: old?.dateCreated
             ).insert(db)
             for (position, albumID) in albumIDs.enumerated() {
                 try CollectionAlbumRecord(collectionID: newID, albumID: albumID, position: position).insert(db)

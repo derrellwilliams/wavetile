@@ -175,6 +175,21 @@ public final class PodcastDatabase: Sendable {
                 t.column("dismissedAt", .datetime).notNull()
             }
         }
+        // Titles from doubly escaped feeds were stored as "&amp;": decode them now, and drop the
+        // validators so the next refresh re-reads every feed with the fixed parser.
+        migrator.registerMigration("v7-decode-title-entities") { db in
+            for table in ["show", "episode"] {
+                let columns = table == "show" ? ["title", "author"] : ["title"]
+                for column in columns {
+                    let rows = try Row.fetchAll(db, sql: "SELECT id, \(column) AS text FROM \(table) WHERE \(column) LIKE '%&%;%'")
+                    for row in rows {
+                        let text: String = row["text"]
+                        try db.execute(sql: "UPDATE \(table) SET \(column) = ? WHERE id = ?", arguments: [ShowNotes.decodeEntities(text), row["id"] as String])
+                    }
+                }
+            }
+            try db.execute(sql: "UPDATE show SET etag = NULL, lastModified = NULL, bodyHash = NULL")
+        }
         return migrator
     }
 }

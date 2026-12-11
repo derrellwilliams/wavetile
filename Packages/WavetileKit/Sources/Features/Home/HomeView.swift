@@ -21,6 +21,8 @@ struct HomeView: View {
     @State private var scrollPosition = ScrollPosition(edge: .top)
     /// Bumped to pull down and refresh as if the user had pulled.
     @State private var refreshRequests = 0
+    /// The grid's content width, which sizes Recently Played's tiles.
+    @Environment(\.gridContentWidth) private var gridContentWidth
     @State private var didRefresh = false
     @State private var isRefreshing = false
     @State private var podcastUpNext: [EpisodeItem]
@@ -47,9 +49,9 @@ struct HomeView: View {
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: theme.spacing.xxl) {
-                    // Order: Recently Played, Most Played, Latest Podcast Episodes, Your Playlists &
-                    // Collections, Recently Added, then up to three Artist Spotlights. The podcast
+                LazyVStack(alignment: .leading, spacing: theme.grid.sectionSpace) {
+                    // Order: Recently Played, Heavy Rotation, Latest Podcast Episodes, Your Playlists &
+                    // Collections, Recently Added, then up to three Artist Spotlights with Rediscover after the first. The podcast
                     // shelf appears only when podcasts are on and it has something to show; the
                     // playlists and collections row only when there are some. (Continue Listening lives at the top of
                     // the Podcasts tab.) With little play history, a welcome card leads and genre
@@ -90,11 +92,18 @@ struct HomeView: View {
                             }
                         }
                     }
-                    ForEach(model.spotlights) { spotlight in
-                        ArtistSpotlightShelf(spotlight: spotlight)
+                    // Rediscover sits after the first spotlight (or where it would be).
+                    ForEach(model.spotlights.prefix(1)) { ArtistSpotlightShelf(spotlight: $0) }
+                    let rediscover = model.rediscover
+                    if !rediscover.isEmpty {
+                        ShelfSection("Rediscover", items: rediscover) { album in
+                            AlbumLink(album: album, context: "rediscover")
+                        }
                     }
+                    ForEach(model.spotlights.dropFirst()) { ArtistSpotlightShelf(spotlight: $0) }
                 }
-                .padding(.vertical, theme.spacing.lg)
+                .padding(.top, theme.grid.headSpace)
+                .padding(.bottom, theme.grid.tailSpace)
             }
             // Directly on the scroll view, ahead of the overlay.
             // Tapping Home again from a pushed screen goes back to Home; at Home, scrolled down, to the
@@ -134,7 +143,7 @@ struct HomeView: View {
                 await model.load()
                 // Recently Played draws only its first few, so an index past them has no tile to zoom from.
                 if DebugFlags.openFirstAlbum, let shelf = model.shelves.first,
-                   shelf.kind != .recentlyPlayed || DebugFlags.albumIndex < Self.recentsGridCount,
+                   shelf.kind != .recentlyPlayed || DebugFlags.albumIndex < HomeModel.recentsLayout(count: shelf.albums.count).count,
                    let album = shelf.albums.dropFirst(DebugFlags.albumIndex).first {
                     path = NavigationPath([LibraryRoute.album(AlbumRoute(album: album, sourceID: "\(shelf.kind.rawValue)-\(album.id)"))])
                     if DebugFlags.openArtist, let artist = store.artistRoute(albumID: album.id) { path.append(artist) }
@@ -176,29 +185,46 @@ struct HomeView: View {
     /// Recently Played as a two-column grid of short tiles, so six fit above the fold.
     /// A `Grid`, not a lazy one: its rows take the taller tile's height (titles wrap at large
     /// text sizes), so the two cards in a row stay level.
-    private func recentsGrid(_ shelf: HomeModel.Shelf) -> some View {
-        let albums = Array(shelf.albums.prefix(Self.recentsGridCount))
-        return VStack(alignment: .leading, spacing: theme.spacing.md) {
-            ShelfTitle(shelf.title)
-            Grid(horizontalSpacing: theme.spacing.sm, verticalSpacing: theme.spacing.sm) {
-                ForEach(Array(stride(from: 0, to: albums.count, by: 2)), id: \.self) { start in
-                    GridRow {
-                        ForEach(albums[start..<min(start + 2, albums.count)]) { album in
+    @ViewBuilder private func recentsGrid(_ shelf: HomeModel.Shelf) -> some View {
+        let layout = HomeModel.recentsLayout(count: shelf.albums.count)
+        let albums = Array(shelf.albums.prefix(layout.count))
+        if !albums.isEmpty {
+            let size = recentsTileSize
+            VStack(alignment: .leading, spacing: theme.spacing.lg) {
+                ShelfTitle(shelf.title)
+                    .padding(.horizontal, theme.spacing.screenInset)
+                // Scrolls sideways as one; fills down each column first (1 over 2, 3 over 4).
+                ScrollView(.horizontal) {
+                    LazyHGrid(
+                        rows: Array(repeating: GridItem(.fixed(size), spacing: theme.grid.gutter), count: layout.rows),
+                        spacing: theme.grid.gutter
+                    ) {
+                        ForEach(albums) { album in
                             AlbumLink(
                                 album: album,
                                 context: shelf.kind.rawValue,
                                 onRemoveFromRecents: { withAnimation(theme.motion.smooth) { model.removeFromRecentlyPlayed(album.id) } },
                                 isCompact: true
                             )
+                            .frame(width: size, height: size)
                         }
                     }
+                    .scrollTargetLayout()
                 }
+                .contentMargins(.horizontal, theme.spacing.screenInset, for: .scrollContent)
+                .scrollTargetBehavior(.viewAligned)
+                .scrollIndicators(.hidden)
+                // Resized tiles leave a view-aligned scroll partway along; start again at the first.
+                .id(size)
             }
         }
-        .padding(.horizontal, theme.spacing.screenInset)
     }
 
-    static let recentsGridCount = 6
+    /// A medium cover (4 of 14 columns): three tiles and half of a fourth fill the content
+    /// width before scrolling, so the half one says there's more.
+    private var recentsTileSize: CGFloat {
+        theme.grid.span(theme.grid.mediumCover, in: gridContentWidth)
+    }
 
     /// The first 16 by name; the Music tab has them all.
     private func rebuildLibraryItems() {
@@ -213,13 +239,13 @@ struct HomeView: View {
         withAnimation(theme.motion.smooth) { scrollPosition.scrollTo(edge: .top) }
     }
 
-    /// The shelf Latest Podcast Episodes follows: Most Played, else Recently Played; nil puts it
+    /// The shelf Latest Podcast Episodes follows: Heavy Rotation, else Recently Played; nil puts it
     /// first among the music shelves.
     private var podcastAnchor: HomeModel.Shelf.Kind? {
         [HomeModel.Shelf.Kind.mostPlayed, .recentlyPlayed].first { kind in model.shelves.contains { $0.kind == kind } }
     }
 
-    /// Latest Podcast Episodes: after Most Played (see `podcastAnchor`).
+    /// Latest Podcast Episodes: after Heavy Rotation (see `podcastAnchor`).
     @ViewBuilder private var podcastUpNextShelf: some View {
         if podcasts.isEnabled, !podcastUpNext.isEmpty, !DebugFlags.freshHome {
             EpisodeShelf(title: "Latest Podcast Episodes", items: podcastUpNext, showsStatus: false, playSource: .latest)

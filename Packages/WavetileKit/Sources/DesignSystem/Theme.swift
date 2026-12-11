@@ -13,6 +13,7 @@ public struct Theme: Sendable, Identifiable, Hashable {
     public var spacing: Spacing
     public var radius: Radius
     public var artwork: Artwork
+    public var grid = Grid()
     public var motion: Motion
     /// Forced appearance. `nil` follows the system light/dark setting.
     public var colorScheme: ColorScheme?
@@ -42,6 +43,8 @@ public struct Theme: Sendable, Identifiable, Hashable {
         /// The subtle tan: the main tan 60% of the way from the background, as a solid color so it
         /// reads the same over artwork and glass.
         public var textSecondary: Color
+        /// A hairline between rows. Unused: lists have no rules, space and the grid separate rows
+        /// (see the design-system rules); kept so rules can come back without a new token.
         public var separator: Color
         /// Behind artwork that hasn't loaded (widgets).
         public var artworkPlaceholder: Color
@@ -84,10 +87,34 @@ public struct Theme: Sendable, Identifiable, Hashable {
         }
         /// Letter-spacing for 36pt titles: big type reads loose, so it's tightened.
         public var displayTracking: CGFloat = -0.5
-        /// Extra space between wrapped lines. Inter sets lines at about 1.21× its size, so text gets
-        /// 3pt more (about 1.4× at body size, set app-wide in `RootView`) and titles none (about 1.2×).
-        public var textLeading: CGFloat = 3
-        public var titleLeading: CGFloat = 0
+
+        /// Line heights in points (at the default text size), one per size step, each a multiple of
+        /// the 4pt sub-unit (`Grid`). 14 and 16 sit on one 20pt module, 36 on two, so names, rows and
+        /// titles stack on the same lines. `reading` is 16pt running text (descriptions, transcripts,
+        /// notes) on 24: five lines span six modules; `readingLead` is 20pt reading text (the About
+        /// sheet) on 28. Applied with `.textStyle(_:)`, and they scale
+        /// with Dynamic Type.
+        public static let lineHeights = (caption: CGFloat(16), small: CGFloat(20), body: CGFloat(20), reading: CGFloat(24), readingLead: CGFloat(28), large: CGFloat(24), lead: CGFloat(24), title: CGFloat(28), display: CGFloat(40))
+
+        /// The font for a text style.
+        public func font(_ style: TextStyle) -> Font {
+            switch style {
+            case .largeTitle: largeTitle
+            case .title: title
+            case .sectionHeader: sectionHeader
+            case .lead: lead
+            case .body, .reading: body
+            case .readingLead: lead
+            case .itemTitle: itemTitle
+            case .itemSubtitle: itemSubtitle
+            case .itemMetadata: itemMetadata
+            case .caption: caption
+            case .code: code
+            case .monoCaption: mono(.caption)
+            case .monoBody: mono(.body)
+            case .playbackSpeed: playbackSpeed
+            }
+        }
 
         /// Metadata (years, counts, durations, times) in the mono face: `.caption` is 12, `.body` 16,
         /// anything else 14.
@@ -105,48 +132,171 @@ public struct Theme: Sendable, Identifiable, Hashable {
         }
     }
 
+    /// A text style: one of the fonts above with its line height on the grid. Views apply it with
+    /// `.textStyle(_:)`, never a bare `.font(_:)`, so every line lands on the 4pt sub-unit.
+    public enum TextStyle: Sendable, CaseIterable {
+        case largeTitle, title, sectionHeader, lead, readingLead, body, reading, itemTitle, itemSubtitle, itemMetadata, caption, code
+        case monoCaption, monoBody, playbackSpeed
+
+        /// Point size at the default text size (`Typography.scale`).
+        public var size: CGFloat {
+            let scale = Typography.scale
+            return switch self {
+            case .largeTitle, .code: scale.display
+            case .title: scale.title
+            case .sectionHeader: scale.large
+            case .lead, .readingLead: scale.lead
+            case .body, .reading, .monoBody, .playbackSpeed: scale.body
+            case .itemTitle, .itemSubtitle, .itemMetadata: scale.small
+            case .caption, .monoCaption: scale.caption
+            }
+        }
+
+        /// Cap height at the default text size: Inter's caps are 1490/2048 of the em, Geist Mono's 710/1000.
+        public var capHeight: CGFloat {
+            switch self {
+            case .itemMetadata, .code, .monoCaption, .monoBody, .playbackSpeed: size * 0.71
+            default: size * 1490 / 2048
+            }
+        }
+
+        /// Line height at the default text size (`Typography.lineHeights`).
+        public var lineHeight: CGFloat {
+            let lines = Typography.lineHeights
+            return switch self {
+            case .largeTitle, .code: lines.display
+            case .title: lines.title
+            case .sectionHeader: lines.large
+            case .lead: lines.lead
+            case .body, .monoBody, .playbackSpeed: lines.body
+            case .reading: lines.reading
+            case .readingLead: lines.readingLead
+            case .itemTitle, .itemSubtitle, .itemMetadata: lines.small
+            case .caption, .monoCaption: lines.caption
+            }
+        }
+    }
+
+    /// Space inside a component, in steps of the 4pt sub-unit (`Grid.subUnit`). Space between
+    /// blocks, shelves and sections is whole modules instead: `grid.lines(_:)`.
     public struct Spacing: Sendable, Equatable {
-        public var xxs: CGFloat = 2
+        /// One sub-unit: icon to label, a badge's padding.
         public var xs: CGFloat = 4
+        /// Two sub-units: artwork to its caption, between a row's controls.
         public var sm: CGFloat = 8
+        /// Three sub-units, the same as the column gutter: thumbnail to text, title to its shelf.
         public var md: CGFloat = 12
-        public var lg: CGFloat = 18
-        public var xl: CGFloat = 24
-        public var xxl: CGFloat = 34
-        /// Leading/trailing inset for scrolling content (matches system list margins).
+        /// Four sub-units: padding inside cards and sheets.
+        public var lg: CGFloat = 16
+        /// Leading/trailing inset for scrolling content: one module, and the grid's side margins.
         public var screenInset: CGFloat = 20
     }
 
     public struct Radius: Sendable, Equatable {
-        public var small: CGFloat = 6
+        /// Podcast artwork and small surfaces.
+        public var small: CGFloat = 4
         /// Album art corner radius. 0 = square covers.
         public var artwork: CGFloat = 0
         public var card: CGFloat = 16
+        /// Text fields on a surface (the Add by URL field).
+        public var field: CGFloat = 8
         public var sheet: CGFloat = 28
     }
 
+    /// Fixed-size artwork and marks. Cover sizes are column spans: `Grid`'s cover formats.
     public struct Artwork: Sendable, Equatable {
-        /// Width of album tiles in horizontal shelves.
-        public var shelfTileWidth: CGFloat = 148
-        /// Leading thumbnail in track rows.
-        public var rowThumbnail: CGFloat = 44
+        /// The mini player's artwork, inside the system's tab-bar accessory (outside the grid).
         public var miniPlayerThumbnail: CGFloat = 36
-        /// Artwork in a compact tile (Home's Recently Played grid).
-        public var compactTileThumbnail: CGFloat = 56
         /// The download mark's disc in a tile's top-right corner (what plays offline).
         public var downloadMark: CGFloat = 24
         /// The icon inside the download mark.
-        public var downloadMarkIcon: CGFloat = 13
+        public var downloadMarkIcon: CGFloat = 12
         /// The smaller download mark on a compact tile's artwork (Home's Recently Played).
         public var compactDownloadMark: CGFloat = 16
         /// The icon inside the compact download mark.
-        public var compactDownloadMarkIcon: CGFloat = 9
-        /// The download icon at the end of a track row.
-        public var rowStatusIcon: CGFloat = 14
+        public var compactDownloadMarkIcon: CGFloat = 8
+        /// The download icon at the end of a track row, and the saved and download marks in episode rows.
+        public var rowStatusIcon: CGFloat = 16
+        /// The play/pause glyph in a small tinted pill (episode rows).
+        public var pillIcon: CGFloat = 12
+        /// The progress bar beside it, for an episode in progress.
+        public var pillProgress: CGFloat = 28
         /// The AirPlay icon (drawn by the system route picker) in bar capsules and the player.
         public var airPlayIcon: CGFloat = 24
+        /// Now Playing's favorite and save buttons, and the play/pause glyph in its circle.
+        public var playerIcon: CGFloat = 28
+        /// Now Playing's previous and next glyphs.
+        public var transportIcon: CGFloat = 32
+        /// Now Playing's play/pause circle and the skip buttons' tap areas: three modules.
+        public var playButton: CGFloat = 60
+        /// The podcast skip glyphs (the interval sits inside them).
+        public var skipIcon: CGFloat = 40
+        /// The scrubber's bar at rest, and while dragged.
+        public var scrubberHeight: CGFloat = 4
+        public var scrubberActiveHeight: CGFloat = 8
+        /// The scrubber's touch track: with the 16pt time line under it, two modules.
+        public var scrubberTrack: CGFloat = 24
+        /// The account's profile picture on the Profile bar button, when it has one.
+        public var barAvatar: CGFloat = 32
+        /// The wave centered in Home's bar.
+        public var barWave: CGFloat = 104
         public var shadowRadius: CGFloat = 12
         public var shadowOpacity: Double = 0.18
+    }
+    /// The layout grid, after Müller-Brockmann's *Grid Systems in Graphic Design*.
+    ///
+    /// Vertically, everything sits on one 20pt module (a line of 14 or 16pt text) with a 4pt
+    /// sub-unit: spacing inside a component is whole sub-units, spacing between blocks whole
+    /// modules. Horizontally, the content width (screen − 2 × `screenInset`) is split into 14
+    /// columns with one 12pt gutter. 14 is 7 halved: a 4-column cover leaves 3½ on screen, and a
+    /// 7-column one makes a 2-up grid. Covers come in four formats that each span whole columns;
+    /// shelves and grids pick one, never an ad-hoc size. `.gridSpan(_:)` turns a span into a
+    /// width; `-gridOverlay` (debug) draws the columns and module lines.
+    public struct Grid: Sendable, Equatable {
+        /// The vertical module: one line of body and item text. Space between blocks, shelves
+        /// and sections is a whole number of modules (`lines(_:)`), never a half.
+        public var module: CGFloat = 20
+        /// The sub-unit for space inside a component (`Spacing`): a fifth of the module.
+        public var subUnit: CGFloat = 4
+        /// Columns across the content width.
+        public var columns: CGFloat = 14
+        /// The one horizontal gap: between columns, tiles in a shelf and cells in a grid. A grid
+        /// with captions adds the caption block to its row gap (the caption sits in the tile).
+        public var gutter: CGFloat = 12
+        /// Small cover, 2 columns (1 of 7): thumbnails in rows.
+        public var smallCover: CGFloat = 2
+        /// Medium cover, 4 columns (2 of 7): Home's Recently Played, 3½ on screen.
+        public var mediumCover: CGFloat = 4
+        /// Large cover, 6 columns (3 of 7): titled shelves, 2⅓ on screen.
+        public var largeCover: CGFloat = 6
+        /// Half cover, 7 columns: tiles in 2-up grids (albums, playlists, collections, shows).
+        public var halfCover: CGFloat = 7
+        /// Spotlight art, 10 columns centered: the show and episode pages' art over its blur.
+        public var spotlightCover: CGFloat = 10
+        /// Modules above a screen's first block (the head).
+        public var head: CGFloat = 1
+        /// Modules between shelves and sections.
+        public var section: CGFloat = 2
+        /// Modules below a screen's last block (the tail): deeper than the head, as on a page.
+        public var tail: CGFloat = 3
+        /// The smallest tap target (HIG), 11 sub-units.
+        public var minTapTarget: CGFloat = 44
+        /// Longest line of running text, in characters (about 10 words). On iPhone in portrait the
+        /// content width is shorter than this, so it binds only on wider windows.
+        public var readingMeasure: CGFloat = 66
+
+        /// `n` whole modules.
+        public func lines(_ n: CGFloat) -> CGFloat { n * module }
+
+        /// Width of one column for a content width.
+        public func columnWidth(in contentWidth: CGFloat) -> CGFloat {
+            max(0, (contentWidth - (columns - 1) * gutter) / columns)
+        }
+
+        /// Width of `span` columns and the gutters between them.
+        public func span(_ span: CGFloat, in contentWidth: CGFloat) -> CGFloat {
+            span * columnWidth(in: contentWidth) + max(0, span - 1) * gutter
+        }
     }
 }
 
@@ -208,20 +358,27 @@ public extension Theme {
 }
 
 public extension Theme {
-    /// Colors for generated playlist and collection covers (`CoverArt`): the brand's tan and
-    /// near-black, each with a quieter second fill. Hex values, because covers are drawn with
-    /// Core Graphics off the main thread, where a `Theme` isn't available.
+    /// Colors for generated playlist and collection covers (`CoverArt`): Wavetile (tan pencil on
+    /// the near-black canvas) in dark mode, Vellum (graphite on pale paper, after Agnes Martin)
+    /// in light. Hex values, because covers are drawn with Core Graphics off the main thread,
+    /// where a `Theme` isn't available.
     nonisolated enum CoverPalette {
         /// The near-black canvas, as `Theme.dark`'s background.
         public static let ink: UInt32 = 0x1A1A1A
-        /// The light tan, as `Theme.dark`'s accent.
+        /// The light tan, as `Theme.dark`'s accent: the pencil on the dark canvas.
         public static let tan: UInt32 = 0xECE4D2
-        /// The quieter second fill on the near-black canvas.
-        public static let inkSecondFill: UInt32 = 0x3A3835
-        /// The quieter second fill on tan.
-        public static let tanSecondFill: UInt32 = 0xB9AE96
-        /// Dark dots, a shade deeper than the canvas so they read on it.
-        public static let darkDot: UInt32 = 0x141414
+        /// The deeper wash on the dark canvas.
+        public static let inkWash: UInt32 = 0x3A3835
+        /// The quieter wash on the dark canvas.
+        public static let inkWashQuiet: UInt32 = 0x2B2A27
+        /// Vellum: the pale paper of the light covers.
+        public static let vellum: UInt32 = 0xEEEBE3
+        /// Graphite: the pencil on vellum.
+        public static let graphite: UInt32 = 0x2E2E2C
+        /// The deeper wash on vellum, a cool grey.
+        public static let vellumWash: UInt32 = 0xA6A8AB
+        /// The quieter wash on vellum, a cream.
+        public static let vellumWashQuiet: UInt32 = 0xDCD6C4
     }
 }
 

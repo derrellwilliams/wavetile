@@ -21,16 +21,16 @@ public struct EmptyPrompt: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.xs) {
             Text(title)
-                .font(theme.typography.title)
+                .textStyle(.title)
                 .foregroundStyle(theme.palette.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             Text(message)
-                .font(theme.typography.body)
+                .textStyle(.body)
                 .foregroundStyle(theme.palette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             if let button {
                 PrimaryButton(LocalizedStringKey(button), action: action)
-                    .padding(.top, theme.spacing.lg)
+                    .padding(.top, theme.grid.lines(1))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

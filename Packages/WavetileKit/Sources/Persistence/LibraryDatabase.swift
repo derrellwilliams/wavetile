@@ -210,6 +210,24 @@ public final class LibraryDatabase: Sendable {
             // When the last complete sync began; nil until the next one finishes.
             try db.alter(table: "syncState") { t in t.add(column: "lastStarted", .datetime) }
         }
+        migrator.registerMigration("v10-track-artist-ids") { db in
+            // Each track's artists, for Appears On; filled in by the next sync's track pass.
+            try db.create(table: "trackArtist") { t in
+                t.column("trackID", .text).notNull().references("track", onDelete: .cascade)
+                t.column("artistID", .text).notNull().indexed()
+                t.primaryKey(["trackID", "artistID"])
+            }
+            // Make that the next launch rather than up to an hour later: the library reads as
+            // stale but still synced once (lastCompleted stays non-nil).
+            try db.execute(sql: "UPDATE syncState SET lastCompleted = ? WHERE lastCompleted IS NOT NULL", arguments: [Date.distantPast])
+        }
+        migrator.registerMigration("v11-list-date-created") { db in
+            // When each playlist and collection was made, for the generated cover's caption;
+            // filled in by the next sync, which (as in v10) is the next launch.
+            try db.alter(table: "playlist") { t in t.add(column: "dateCreated", .datetime) }
+            try db.alter(table: "collection") { t in t.add(column: "dateCreated", .datetime) }
+            try db.execute(sql: "UPDATE syncState SET lastCompleted = ? WHERE lastCompleted IS NOT NULL", arguments: [Date.distantPast])
+        }
         return migrator
     }
 }

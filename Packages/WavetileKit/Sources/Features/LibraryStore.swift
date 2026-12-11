@@ -101,6 +101,7 @@ final class LibraryStore {
             await afterSync?()
         } catch is CancellationError {
         } catch {
+            Log.library.error("Library sync failed: \(Log.publicText(error), privacy: .public)")
             syncError = "Library sync failed. Pull to retry."
         }
     }
@@ -155,10 +156,19 @@ final class LibraryStore {
     }
 
     /// A playlist or collection's cover: its server image when it has one (uploaded, or made by
-    /// Jellyfin), otherwise a generated one (`CoverArt`) as a unique placeholder.
-    func cover(for itemID: String, tag: String?, maxPixelWidth: Int) -> ArtworkSource {
+    /// Jellyfin), otherwise a generated one (`CoverArt`) as a unique placeholder, captioned with
+    /// the list's name and the date it was made.
+    func cover(for itemID: String, tag: String?, name: String, dateCreated: Date? = nil, maxPixelWidth: Int) -> ArtworkSource {
         guard tag == nil else { return artwork(itemID: itemID, tag: tag, maxPixelWidth: maxPixelWidth) }
-        return .generated(seed: coverSeed(for: itemID))
+        return .generated(seed: coverSeed(for: itemID), caption: .init(title: name, date: dateCreated))
+    }
+
+    func cover(for playlist: PlaylistRecord, maxPixelWidth: Int) -> ArtworkSource {
+        cover(for: playlist.id, tag: playlist.imageTag, name: playlist.name, dateCreated: playlist.dateCreated, maxPixelWidth: maxPixelWidth)
+    }
+
+    func cover(for collection: CollectionRecord, maxPixelWidth: Int) -> ArtworkSource {
+        cover(for: collection.id, tag: collection.imageTag, name: collection.name, dateCreated: collection.dateCreated, maxPixelWidth: maxPixelWidth)
     }
 
     func coverSeed(for itemID: String) -> String {

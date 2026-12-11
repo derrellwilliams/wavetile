@@ -33,6 +33,21 @@ public extension LibraryDatabase {
         }
     }
 
+    /// Albums the listener used to love and hasn't played in a while: favorited, or 3+ plays,
+    /// with nothing played since `before`. The longest-unplayed first, so the caller can shuffle
+    /// a pick that leans toward the most forgotten.
+    func rediscoverAlbums(before: Date, minPlays: Int = 3, limit: Int = 40) throws -> [AlbumRecord] {
+        try pool.read { db in
+            try AlbumRecord.fetchAll(db, sql: """
+                SELECT album.* FROM album
+                JOIN (SELECT albumID, SUM(playCount) AS plays, MAX(lastPlayed) AS played FROM track
+                      WHERE albumID IS NOT NULL GROUP BY albumID) t ON t.albumID = album.id
+                WHERE t.played IS NOT NULL AND t.played < ? AND (album.isFavorite OR t.plays >= ?)
+                ORDER BY t.played LIMIT ?
+                """, arguments: [before, minPlays, limit])
+        }
+    }
+
     /// The genres with the most albums, largest first, spellings merged as in `genres()`.
     func topGenres(limit: Int) throws -> [GenreSummary] {
         let key = GenreTag.keySQL("genre")
@@ -56,6 +71,7 @@ public extension LibraryDatabase {
     }
 
     /// Random artists with three or more albums for the spotlights, ones with a photo first.
+    /// Each lists its own albums, then the ones it appears on.
     /// Fewer (or none) when the library doesn't have enough.
     func spotlightArtists(limit: Int) throws -> [(artist: ArtistRecord, albums: [AlbumRecord])] {
         try pool.read { db in
@@ -71,7 +87,8 @@ public extension LibraryDatabase {
                 let albums = try AlbumRecord.filter(Column("artistID") == artist.id)
                     .order(Column("year").desc, Column("sortTitle"))
                     .fetchAll(db)
-                return (artist, albums)
+                // Their own albums, then the ones they appear on.
+                return (artist, albums + (try Self.appearsOnAlbums(artistID: artist.id, in: db)))
             }
         }
     }

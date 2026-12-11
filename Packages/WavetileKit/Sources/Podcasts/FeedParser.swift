@@ -305,7 +305,7 @@ public enum FeedParser {
             if item != nil, path.contains("item") {
                 switch element {
                 case "guid": item?.guid = value
-                case "title" where parent == "item": item?.title = value
+                case "title" where parent == "item": item?.title = ShowNotes.decodeEntities(value)
                 case "description": item?.description = text
                 case "content:encoded": item?.content = text
                 case "itunes:summary": item?.itunesSummary = text
@@ -323,8 +323,8 @@ public enum FeedParser {
 
             guard parent == "channel" || parent == "image" else { return }
             switch (parent, element) {
-            case ("channel", "title"): title = value
-            case ("channel", "itunes:author"): author = value
+            case ("channel", "title"): title = ShowNotes.decodeEntities(value)
+            case ("channel", "itunes:author"): author = ShowNotes.decodeEntities(value)
             case ("channel", "itunes:summary"): channelSummary = text
             case ("channel", "description"): channelDescription = text
             case ("channel", "link"): website = FeedParser.webURL(value)

@@ -17,18 +17,19 @@ struct SignInFlow: View {
             Form {
                 Section {
                     VStack(alignment: .leading, spacing: theme.spacing.sm) {
-                        WaveMark(isAnimating: true, width: 120)
+                        WaveMark(isAnimating: true, width: 120) // grid-lint: allow (the sign-in lockup)
                             // Form rows clip to the section's rounded corners; keep the mark clear of them.
-                            .padding(.top, theme.spacing.xl)
+                            .padding(.top, theme.grid.lines(1))
                             .padding(.bottom, theme.spacing.md)
                         Text("Connect to Jellyfin")
-                            .font(theme.typography.largeTitle)
+                            .textStyle(.largeTitle)
                             .foregroundStyle(theme.palette.accent)
                             .tracking(theme.typography.displayTracking)
                         Text("Enter the address you use to reach your server.")
                             .foregroundStyle(theme.palette.textSecondary)
                     }
                     .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                     .listRowInsets(.init(top: 0, leading: theme.spacing.xs, bottom: theme.spacing.sm, trailing: theme.spacing.xs))
                 }
 

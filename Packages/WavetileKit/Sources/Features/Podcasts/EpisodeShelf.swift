@@ -14,17 +14,17 @@ struct EpisodeShelf: View {
     var playSource: EpisodeList?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: theme.spacing.md) {
+        VStack(alignment: .leading, spacing: theme.spacing.lg) {
             Text(title)
-                .font(theme.typography.sectionHeader)
+                .textStyle(.sectionHeader)
                 .foregroundStyle(theme.palette.textPrimary)
                 .padding(.horizontal, theme.spacing.screenInset)
                 .accessibilityAddTraits(.isHeader)
             ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: theme.spacing.lg) {
+                LazyHStack(alignment: .top, spacing: theme.grid.gutter) {
                     ForEach(items) { item in
                         EpisodeCard(item: item, context: title, showsStatus: showsStatus)
-                            .frame(width: theme.artwork.shelfTileWidth)
+                            .gridSpan(theme.grid.largeCover)
                     }
                 }
                 .scrollTargetLayout()

@@ -43,6 +43,24 @@ public extension LibraryDatabase {
         }
     }
 
+    /// Albums with a song by this artist where someone else is the album artist (compilations,
+    /// features, soundtracks), newest first.
+    func appearsOnAlbums(artistID: String) -> ValueObservation<ValueReducers.Fetch<[AlbumRecord]>> {
+        ValueObservation.tracking { db in try Self.appearsOnAlbums(artistID: artistID, in: db) }
+    }
+
+    static func appearsOnAlbums(artistID: String, in db: Database) throws -> [AlbumRecord] {
+        try AlbumRecord.fetchAll(db, sql: """
+            SELECT album.* FROM album
+            WHERE album.artistID IS NOT ?
+              AND album.id IN (
+                SELECT track.albumID FROM trackArtist JOIN track ON track.id = trackArtist.trackID
+                WHERE trackArtist.artistID = ?
+              )
+            ORDER BY album.year DESC, album.sortTitle
+            """, arguments: [artistID, artistID])
+    }
+
     func album(id: String) throws -> AlbumRecord? {
         try pool.read { try AlbumRecord.fetchOne($0, key: id) }
     }

@@ -171,13 +171,21 @@ type_values = {
 }
 type_values.update({name: {"style": style, "size": mono_size(style), "mono": True}
                     for name, style in re.findall(r"(\w+): Typography\.mono\(\.(\w+)\)", dark)})
+# Line heights per size step (`Typography.lineHeights`), and the step each font uses (mirrors
+# `Theme.TextStyle.lineHeight`).
+line_heights = dict((k, int(v)) for k, v in re.findall(r"(\w+): CGFloat\((\d+)\)", re.search(r"static let lineHeights = \((.*)\)", typography_struct).group(1)))
+STYLE_STEP = {"largeTitle": "display", "code": "display", "title": "title", "sectionHeader": "large", "lead": "lead",
+              "body": "body", "itemTitle": "small", "itemSubtitle": "small", "itemMetadata": "small", "caption": "caption"}
+line_heights_doc = doc_above(typography_struct, "public static let lineHeights")
+reading_uses = uses(r"textStyle\(\.reading(Lead)?\)", exclude=("Theme.swift",))
 typography = []
 type_settings = []
 for m, doc in declarations(typography_struct, r"public var (\w+): (Font|CGFloat)(?: = (-?[\d.]+))?$"):
     name, kind, value = m.groups()
     if kind == "Font":
         typography.append({"name": name, "doc": re.sub(r"^\d+(, mono)?: ", "", doc), **type_values[name],
-                           "uses": uses(rf"typography\.{name}\b", exclude=("Theme.swift",))})
+                           "line": line_heights[STYLE_STEP[name]],
+                           "uses": uses(rf"(typography\.{name}\b|textStyle\([^)]*\.{name}\b)", exclude=("Theme.swift",))})
     else:
         type_settings.append({"name": name, "value": value, "doc": doc,
                               "uses": uses(rf"typography\.{name}\b", exclude=("Theme.swift",))})
@@ -196,7 +204,19 @@ def number_tokens(struct_name, prefix):
 spacing = number_tokens("Spacing", "spacing")
 radius = number_tokens("Radius", "radius")
 artwork = number_tokens("Artwork", "artwork")
+grid = number_tokens("Grid", "grid")
+grid_doc = doc_above(theme, "public struct Grid")
+spacing_doc = doc_above(theme, "public struct Spacing")
+artwork_doc = doc_above(theme, "public struct Artwork")
 token = {t["name"]: t["value"] for t in spacing + radius + artwork}
+g = {t["name"]: t["value"] for t in grid}
+
+
+def span(columns, screen):
+    """Width of `columns` grid columns on a screen `screen` points wide (`Grid.span`)."""
+    content = screen - 2 * token["screenInset"]
+    column = (content - (g["columns"] - 1) * g["gutter"]) / g["columns"]
+    return columns * column + max(0, columns - 1) * g["gutter"]
 
 motion_src = read(DS / "Motion.swift")
 motion_struct = block(motion_src, "public struct Motion")
@@ -284,7 +304,7 @@ scale_row = "".join(f'<div class="step"><span style="font-size:{v}px">Aa</span><
                     for k, v in scale.items())
 type_rows = "".join(
     f'<tr><td><code>typography.{t["name"]}</code><p>{md(t["doc"])}</p></td>'
-    f'<td><code>{t["size"]}</code><br><span class="dim">{"Geist Mono" if t["mono"] else "Inter"} · .{t["style"]}</span></td>'
+    f'<td><code>{t["size"]}/{t["line"]}</code><br><span class="dim">{"Geist Mono" if t["mono"] else "Inter"} · .{t["style"]}</span></td>'
     f'<td><div class="sample {"mono" if t["mono"] else ""}" style="font-size:{t["size"]}px'
     f'{";letter-spacing:" + num(next(float(s["value"]) for s in type_settings if s["name"] == "displayTracking")) + "px" if t["size"] >= 36 and not t["mono"] else ""}">'
     f'{"4 · 2 · 7 · 1" if t["name"] == "code" else "3:42 · 2019 · 12 tracks" if t["mono"] else "Spirit of Eden"}</div></td>'
@@ -296,8 +316,11 @@ type_rows += (f'<tr><td><code>typography.mono(_:)</code><p>{md(mono_doc)}</p></t
 type_rows += "".join(
     f'<tr><td><code>typography.{s["name"]}</code><p>{md(s["doc"])}</p></td><td><code>{esc(s["value"])}</code></td>'
     f'<td></td><td>{used_in(s["uses"])}</td></tr>' for s in type_settings)
+type_rows += (f'<tr><td><code>Typography.lineHeights</code><p>{md(line_heights_doc)}</p></td><td><code>'
+              + " · ".join(f"{k} {v}" for k, v in line_heights.items()) + '</code></td><td></td>'
+              f'<td>{used_in(reading_uses)}</td></tr>')
 typography_html = (f'<p class="lead">{md(type_doc)}</p><div class="scale">{scale_row}</div>'
-                   f'<table><tr><th>Token</th><th>Size · face</th><th>Sample</th><th>Used in</th></tr>{type_rows}</table>')
+                   f'<table><tr><th>Token</th><th>Size/line · face</th><th>Sample</th><th>Used in</th></tr>{type_rows}</table>')
 
 
 def doc_p(doc):
@@ -324,31 +347,60 @@ radius_html = number_table(radius, "radius",
                            lambda t: f'<span class="box" style="width:56px;height:56px;border-radius:{t["value"]}px"></span>')
 artwork_html = number_table(artwork, "artwork", size_visual)
 
-# A Home shelf drawn from the tokens: inset, tile width, gap, header size and gaps.
+# A Home shelf drawn from the tokens on a 402pt screen: inset, cover spans, gutter, header and gaps.
 section_header = next(t for t in typography if t["name"] == "sectionHeader")
 item_title = next(t for t in typography if t["name"] == "itemTitle")
-tile = token["shelfTileWidth"]
+PHONE = 402
+tile = span(g["largeCover"], PHONE)
+recent = span(g["mediumCover"], PHONE)
+section_gap = g["section"] * g["module"]
 
 
-def mock_shelf(title, n):
-    tiles = "".join(f'<div class="tile" style="width:{tile}px"><div class="art" style="height:{tile}px"></div>'
-                    f'<div style="font-size:{item_title["size"]}px">Album {i + 1}</div>'
-                    f'<div class="dim" style="font-size:{item_title["size"]}px">Artist</div></div>' for i in range(n))
+def mock_shelf(title, n, size, captions=True):
+    tiles = "".join(f'<div class="tile" style="width:{size:.1f}px"><div class="art" style="height:{size:.1f}px;'
+                    f'margin-bottom:{token["sm"] if captions else 0}px"></div>'
+                    + (f'<div style="font-size:{item_title["size"]}px;line-height:{item_title["line"]}px">Album {i + 1}</div>'
+                       f'<div class="dim" style="font-size:{item_title["size"]}px;line-height:{item_title["line"]}px">Artist</div>'
+                       if captions else "") + '</div>' for i in range(n))
     return (f'<div style="padding:0 {token["screenInset"]}px;font-size:{section_header["size"]}px;'
-            f'margin-bottom:{token["md"]}px">{title}</div>'
-            f'<div class="row" style="gap:{token["lg"]}px;padding-left:{token["screenInset"]}px">{tiles}</div>')
+            f'line-height:{section_header["line"]}px;margin-bottom:{token["lg"]}px">{title}</div>'
+            f'<div class="row" style="gap:{g["gutter"]}px;padding-left:{token["screenInset"]}px">{tiles}</div>')
 
 
 anatomy = (
-    f'<div class="phone">{mock_shelf("Recently Played", 3)}<div style="height:{token["xxl"]}px" class="gap">'
-    f'<span>spacing.xxl · {num(token["xxl"])}</span></div>{mock_shelf("Most Played", 3)}</div>'
+    f'<div class="phone">{mock_shelf("Recently Played", 4, recent, captions=False)}'
+    f'<div style="height:{section_gap}px" class="gap"><span>grid.sectionSpace · {num(section_gap)}</span></div>'
+    f'{mock_shelf("Heavy Rotation", 3, tile)}</div>'
     f'<ul class="legend"><li><code>spacing.screenInset</code> {num(token["screenInset"])}: screen edge to header and first tile</li>'
-    f'<li><code>typography.sectionHeader</code> {section_header["size"]}: shelf title</li>'
-    f'<li><code>spacing.md</code> {num(token["md"])}: title to artwork</li>'
-    f'<li><code>artwork.shelfTileWidth</code> {num(tile)}: tile and artwork width</li>'
-    f'<li><code>spacing.lg</code> {num(token["lg"])}: gap between tiles</li>'
-    f'<li><code>typography.itemTitle</code> / <code>itemSubtitle</code> {item_title["size"]}: album and artist</li>'
-    f'<li><code>spacing.xxl</code> {num(token["xxl"])}: gap between shelves (HomeView)</li></ul>')
+    f'<li><code>typography.sectionHeader</code> {section_header["size"]}/{section_header["line"]} + <code>spacing.lg</code> '
+    f'{num(token["lg"])}: title and gap, two modules</li>'
+    f'<li><code>grid.mediumCover</code> {num(g["mediumCover"])} columns ({recent:.1f}pt here): Recently Played, 3½ on screen</li>'
+    f'<li><code>grid.largeCover</code> {num(g["largeCover"])} columns ({tile:.1f}pt here): titled shelves</li>'
+    f'<li><code>grid.gutter</code> {num(g["gutter"])}: between tiles, and below a caption in grids</li>'
+    f'<li><code>spacing.sm</code> {num(token["sm"])} + two {item_title["line"]}pt lines: the caption block</li>'
+    f'<li><code>grid.sectionSpace</code> {num(section_gap)}: between shelves (HomeView)</li></ul>')
+
+# The grid: tokens, the columns on a 402pt screen, and each cover format's width per iPhone width.
+WIDTHS = (375, 402, 440)
+FORMATS = [(t["name"], t["value"]) for t in grid if t["name"].endswith("Cover")]
+content = PHONE - 2 * token["screenInset"]
+column_w = (content - (g["columns"] - 1) * g["gutter"]) / g["columns"]
+columns_svg = "".join(
+    f'<rect x="{token["screenInset"] + i * (column_w + g["gutter"]):.2f}" y="0" width="{column_w:.2f}" height="160" class="col"/>'
+    for i in range(int(g["columns"])))
+module_lines = "".join(f'<line x1="0" x2="{PHONE}" y1="{y}" y2="{y}" class="mod"/>' for y in range(0, 161, int(g["module"])))
+cover_bars = "".join(
+    f'<rect x="{token["screenInset"]}" y="{176 + i * 28}" width="{span(c, PHONE):.2f}" height="20" class="cover"/>'
+    f'<text x="{token["screenInset"] + span(c, PHONE) + 8:.2f}" y="{191 + i * 28}">{name} · {num(c)}</text>'
+    for i, (name, c) in enumerate(FORMATS))
+grid_svg = (f'<svg class="gridfig" viewBox="0 0 {PHONE} {176 + len(FORMATS) * 28}" width="{PHONE}">'
+            f'{columns_svg}{module_lines}{cover_bars}</svg>')
+format_rows = "".join(
+    f'<tr><td><code>grid.{name}</code></td><td><code>{num(c)}</code></td>'
+    + "".join(f'<td><code>{span(c, w):.1f}</code></td>' for w in WIDTHS) + '</tr>' for name, c in FORMATS)
+grid_html = (f'<p class="lead">{md(grid_doc)}</p>{grid_svg}'
+             f'<table><tr><th>Cover format</th><th>Columns</th>' + "".join(f'<th>{w}pt screen</th>' for w in WIDTHS)
+             + f'</tr>{format_rows}</table>' + number_table(grid, "grid", lambda t: ""))
 
 motion_rows = "".join(
     f'<tr><td><code>motion.{m["name"]}</code><p>{md(m["doc"])}</p></td><td><code>{esc(m["value"])}</code></td>'
@@ -367,7 +419,7 @@ component_rows = "".join(
     f'<td>{used_in(c["uses"])}</td></tr>' for c in components)
 components_html = f'<table><tr><th>Component</th><th>What it is</th><th>Used in</th></tr>{component_rows}</table>'
 
-nav = [("color", "Color"), ("type", "Type"), ("spacing", "Spacing"), ("shelf", "Shelf anatomy"), ("radius", "Radius"),
+nav = [("color", "Color"), ("type", "Type"), ("grid", "Grid"), ("spacing", "Spacing"), ("shelf", "Shelf anatomy"), ("radius", "Radius"),
        ("artwork", "Artwork"), ("motion", "Motion"), ("icons", "Icons"), ("components", "Components")]
 bg, fg = css_color(resolve_palette("background", dark_palette, {})[0]), css_color(resolve_palette("textPrimary", dark_palette, {})[0])
 subtle = css_color(resolve_palette("textSecondary", dark_palette, {})[0])
@@ -420,9 +472,12 @@ details li code {{ font-size: 11px; color: var(--subtle); white-space: pre-wrap;
 .phone {{ width: 402px; background: var(--bg); border: 1px solid var(--line); border-radius: 40px; padding: 28px 0;
   overflow: hidden; float: left; margin-right: 40px; }}
 .row {{ display: flex; overflow: hidden; }} .tile {{ flex: none; }}
-.art {{ background: linear-gradient(135deg, #2E2E2E, #222222); margin-bottom: 6px; }}
+.art {{ background: linear-gradient(135deg, #2E2E2E, #222222); }}
 .gap {{ position: relative; background: repeating-linear-gradient(45deg, transparent 0 6px, var(--line) 6px 8px); }}
 .gap span {{ position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font: 11px "Geist Mono", monospace; color: var(--subtle); }}
+.gridfig {{ display: block; margin: 16px 0 24px; max-width: 100%; }}
+.gridfig .col {{ fill: var(--line); }} .gridfig .mod {{ stroke: var(--line); stroke-width: 0.5; }}
+.gridfig .cover {{ fill: var(--subtle); }} .gridfig text {{ font: 11px "Geist Mono", monospace; fill: var(--subtle); }}
 .legend {{ list-style: none; padding: 0; font-size: 14px; line-height: 2; }}
 #shelf::after {{ content: ""; display: block; clear: both; }}
 .icons {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }}
@@ -445,10 +500,11 @@ Values shown are the Dark theme's; Light changes colors only.</p>
 </header>
 {section("color", "Color", md(doc_above(theme, "public struct Theme:")), colors)}
 {section("type", "Type", "", typography_html)}
-{section("spacing", "Spacing", "", spacing_html)}
-{section("shelf", "Shelf anatomy", "A Home shelf at 1:1 in points, drawn from the tokens above.", anatomy)}
+{section("grid", "Grid", "", grid_html)}
+{section("spacing", "Spacing", md(spacing_doc), spacing_html)}
+{section("shelf", "Shelf anatomy", "Two Home shelves at 1:1 in points on a 402pt screen, drawn from the tokens above.", anatomy)}
 {section("radius", "Radius", "", radius_html)}
-{section("artwork", "Artwork", "", artwork_html)}
+{section("artwork", "Artwork", md(artwork_doc), artwork_html)}
 {section("motion", "Motion", "", motion_html)}
 {section("icons", "Icons", "", icons_html + '<p class="dim">Counts are references found by name (<code>glyph: .name</code>, <code>Glyph.name</code>); conditional ones may be missed. Click an icon for its uses.</p>')}
 {section("components", "Components", "Public views in <code>DesignSystem/Components</code>.", components_html)}

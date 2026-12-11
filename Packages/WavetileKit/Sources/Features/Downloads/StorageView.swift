@@ -151,6 +151,7 @@ struct StorageView: View {
             }
         }
         .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
         .listRowInsets(EdgeInsets())
     }
 
@@ -163,10 +164,10 @@ struct StorageView: View {
     private func stat(_ title: String, _ bytes: Int64) -> some View {
         VStack(alignment: .leading, spacing: theme.spacing.xs) {
             Text(title)
-                .font(theme.typography.caption)
+                .textStyle(.caption)
                 .foregroundStyle(theme.palette.textSecondary)
             Text(Self.size(bytes))
-                .font(theme.typography.mono(.callout))
+                .textStyle(.monoBody)
                 .foregroundStyle(theme.palette.textPrimary)
         }
         .padding(theme.spacing.md)
@@ -181,14 +182,14 @@ struct StorageView: View {
     private func row(title: String, subtitle: String, detail: String, artwork: ArtworkSource, tag: String, remove: @escaping () -> Void) -> some View {
         HStack(spacing: theme.spacing.md) {
             ArtworkView(artwork, cornerRadius: theme.radius.small)
-                .frame(width: theme.artwork.rowThumbnail)
-            VStack(alignment: .leading, spacing: theme.spacing.xxs) {
-                Text(title).font(theme.typography.itemTitle).foregroundStyle(theme.palette.textPrimary)
-                Text(subtitle).font(theme.typography.itemSubtitle).foregroundStyle(theme.palette.textSecondary)
+                .gridSpan(theme.grid.smallCover)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).textStyle(.itemTitle).foregroundStyle(theme.palette.textPrimary)
+                Text(subtitle).textStyle(.itemSubtitle).foregroundStyle(theme.palette.textSecondary)
             }
             Spacer(minLength: theme.spacing.sm)
             Text(detail)
-                .font(theme.typography.itemMetadata)
+                .textStyle(.itemMetadata)
                 .foregroundStyle(theme.palette.textSecondary)
         }
         .tag(tag)

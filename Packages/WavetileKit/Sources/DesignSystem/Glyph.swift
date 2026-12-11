@@ -177,23 +177,23 @@ public struct EmptyState<Actions: View>: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.xs) {
             Text(title)
-                .font(theme.typography.title)
+                .textStyle(.title)
                 .foregroundStyle(theme.palette.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             if let message {
                 Text(message)
-                    .font(theme.typography.body)
+                    .textStyle(.body)
                     .foregroundStyle(theme.palette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: theme.spacing.sm) {
                 actions
             }
-            .padding(.top, theme.spacing.lg)
+            .padding(.top, theme.grid.lines(1))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(.horizontal, theme.spacing.screenInset)
-        .padding(.top, theme.spacing.xxl * 2)
+        .padding(.top, theme.grid.lines(3))
     }
 }
 

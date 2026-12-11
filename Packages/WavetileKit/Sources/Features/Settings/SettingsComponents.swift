@@ -19,9 +19,9 @@ struct SettingsForm<Content: View>: View {
 
     var body: some View {
         if let selection {
-            styled(List(selection: selection) { Group { content }.listRowBackground(theme.palette.surface) }.listStyle(.insetGrouped))
+            styled(List(selection: selection) { Group { content }.listRowBackground(theme.palette.surface).listRowSeparator(.hidden) }.listStyle(.insetGrouped))
         } else {
-            styled(Form { Group { content }.listRowBackground(theme.palette.surface) })
+            styled(Form { Group { content }.listRowBackground(theme.palette.surface).listRowSeparator(.hidden) })
         }
     }
 
@@ -30,7 +30,7 @@ struct SettingsForm<Content: View>: View {
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
             .scrollIndicators(.hidden)
-            .font(theme.typography.body)
+            .textStyle(.body)
             .labelStyle(.tintedIcon)
             .toggleStyle(.switch)
             .tint(theme.palette.toggle)

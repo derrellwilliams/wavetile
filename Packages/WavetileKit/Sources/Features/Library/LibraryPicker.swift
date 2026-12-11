@@ -42,7 +42,7 @@ struct LibraryPicker: View {
                 } header: {
                     if results == nil, !all.isEmpty {
                         Text("Recently Added")
-                            .font(theme.typography.caption)
+                            .textStyle(.caption)
                             .foregroundStyle(theme.palette.textSecondary)
                     }
                 }
@@ -63,7 +63,7 @@ struct LibraryPicker: View {
                         // the list it needs the page color under it, or the rows read through.
                         .background(theme.palette.background, in: .capsule)
                         .padding(.horizontal, theme.spacing.screenInset)
-                        .padding(.top, theme.spacing.lg)
+                        .padding(.top, theme.grid.lines(1))
                         .padding(.bottom, theme.spacing.md)
                         // The list fades out under the button instead of running into it.
                         .background {
@@ -101,6 +101,7 @@ struct LibraryPicker: View {
             }
             .buttonStyle(.plain)
             .listRowBackground(picked.contains(item.id) ? theme.palette.tint : Color.clear)
+            .listRowSeparator(.hidden)
             .accessibilityAddTraits(picked.contains(item.id) ? .isSelected : [])
         }
     }

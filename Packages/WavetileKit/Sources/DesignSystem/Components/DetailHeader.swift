@@ -22,17 +22,16 @@ public struct DetailHeader<Subtitle: View>: View {
         // Flush left on the screen margin, like the rest of the grid.
         VStack(alignment: .leading, spacing: theme.spacing.xs) {
             Text(title)
-                .font(compact ? theme.typography.title : theme.typography.largeTitle)
+                .textStyle(compact ? .title : .largeTitle)
                 // Only 36pt titles are tightened.
                 .tracking(compact ? 0 : theme.typography.displayTracking)
-                .lineSpacing(theme.typography.titleLeading)
                 .foregroundStyle(theme.palette.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             subtitle
             if let metadata, !metadata.isEmpty {
                 Text(metadata)
                     // Body size, like the artist bio, so year and length read at a glance.
-                    .font(theme.typography.mono(.body))
+                    .textStyle(.monoBody)
                     .foregroundStyle(theme.palette.textSecondary)
             }
         }
@@ -63,7 +62,7 @@ public struct DetailSubtitle: View {
 
     public var body: some View {
         Text(text)
-            .font(compact ? theme.typography.sectionHeader : theme.typography.lead)
+            .textStyle(compact ? .sectionHeader : .lead)
             .foregroundStyle(theme.palette.textPrimary)
     }
 }

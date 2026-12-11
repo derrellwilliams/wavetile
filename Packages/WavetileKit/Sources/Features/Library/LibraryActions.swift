@@ -180,7 +180,7 @@ private struct ConfirmationBanner: View {
         HStack(spacing: theme.spacing.lg) {
             Label(confirmation.message, glyph: confirmation.glyph)
                 .labelStyle(.tintedIcon)
-                .font(theme.typography.itemTitle)
+                .textStyle(.itemTitle)
                 .multilineTextAlignment(.leading)
             if let undo = confirmation.undo {
                 Button("Undo") {
@@ -188,7 +188,7 @@ private struct ConfirmationBanner: View {
                     undo()
                 }
                 .requiresServer()
-                .font(theme.typography.itemTitle)
+                .textStyle(.itemTitle)
                 .foregroundStyle(theme.palette.accent)
             }
         }
@@ -271,26 +271,28 @@ struct AddToPlaylistSheet: View {
             List {
                 Button { showNew = true } label: {
                     Label("New Playlist", glyph: .add)
-                        .font(theme.typography.body)
+                        .textStyle(.body)
                         .labelStyle(.tintedIcon)
                 }
                 .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
                 ForEach(playlists) { playlist in
                     Button {
                         perform("Added to \(playlist.name)") { try await store.editor.addToPlaylist(id: playlist.id, trackIDs: trackIDs) }
                     } label: {
                         HStack(spacing: theme.spacing.md) {
-                            ArtworkView(store.cover(for: playlist.id, tag: playlist.imageTag, maxPixelWidth: 144))
-                                .frame(width: theme.artwork.rowThumbnail)
+                            ArtworkView(store.cover(for: playlist, maxPixelWidth: 144))
+                                .gridSpan(theme.grid.smallCover)
                             VStack(alignment: .leading) {
-                                Text(playlist.name).font(theme.typography.body)
+                                Text(playlist.name).textStyle(.body)
                                 Text("\(playlist.trackCount) songs")
-                                    .font(theme.typography.itemMetadata)
+                                    .textStyle(.itemMetadata)
                                     .foregroundStyle(theme.palette.textSecondary)
                             }
                         }
                     }
                     .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 }
             }
             .listStyle(.plain)
@@ -349,26 +351,28 @@ struct AddToCollectionSheet: View {
             List {
                 Button { showNew = true } label: {
                     Label("New Collection", glyph: .add)
-                        .font(theme.typography.body)
+                        .textStyle(.body)
                         .labelStyle(.tintedIcon)
                 }
                 .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
                 ForEach(collections.filter { !alreadyIn.contains($0.id) }) { collection in
                     Button {
                         perform("Added to \(collection.name)") { try await store.editor.addToCollection(id: collection.id, albumIDs: albumIDs) }
                     } label: {
                         HStack(spacing: theme.spacing.md) {
-                            ArtworkView(store.cover(for: collection.id, tag: collection.imageTag, maxPixelWidth: 144))
-                                .frame(width: theme.artwork.rowThumbnail)
+                            ArtworkView(store.cover(for: collection, maxPixelWidth: 144))
+                                .gridSpan(theme.grid.smallCover)
                             VStack(alignment: .leading) {
-                                Text(collection.name).font(theme.typography.body)
+                                Text(collection.name).textStyle(.body)
                                 Text("\(collection.albumCount) albums")
-                                    .font(theme.typography.itemMetadata)
+                                    .textStyle(.itemMetadata)
                                     .foregroundStyle(theme.palette.textSecondary)
                             }
                         }
                     }
                     .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 }
             }
             .listStyle(.plain)

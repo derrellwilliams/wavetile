@@ -43,13 +43,13 @@ public struct TintedButtonStyle: ButtonStyle {
             switch size {
             case .regular:
                 label
-                    .font(theme.typography.body)
+                    .textStyle(.body)
                     // md, not lg: three capsules (Play, Shuffle, About) share a row.
                     .padding(.horizontal, theme.spacing.md)
                     .frame(minHeight: 48)
             case .small:
                 label
-                    .font(theme.typography.caption)
+                    .textStyle(.caption)
                     .padding(.horizontal, theme.spacing.md)
                     .frame(minHeight: 28)
             }
@@ -79,7 +79,7 @@ public struct TextButtonStyle: ButtonStyle {
 
         var body: some View {
             configuration.label
-                .font(theme.typography.body)
+                .textStyle(.body)
                 .foregroundStyle(theme.palette.accent)
                 .frame(minHeight: 44)
                 .contentShape(.rect)

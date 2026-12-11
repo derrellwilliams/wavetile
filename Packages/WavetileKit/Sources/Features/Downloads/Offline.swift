@@ -52,7 +52,7 @@ struct OfflineNotice: View {
                     .disabled(retrying)
                 }
             }
-            .font(theme.typography.itemSubtitle)
+            .textStyle(.itemSubtitle)
             .foregroundStyle(theme.palette.textSecondary)
             .padding(.horizontal, theme.spacing.screenInset)
             .padding(.bottom, gap)

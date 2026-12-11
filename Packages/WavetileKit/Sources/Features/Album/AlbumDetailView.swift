@@ -20,7 +20,7 @@ struct AlbumDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: theme.spacing.xl) {
+            VStack(spacing: theme.grid.lines(1)) {
                 VStack(spacing: theme.spacing.md) {
                     ArtworkHero(artwork: model.artwork)
                     header
@@ -34,7 +34,7 @@ struct AlbumDetailView: View {
                     }
                 }
             }
-            .padding(.bottom, theme.spacing.xxl)
+            .padding(.bottom, theme.grid.tailSpace)
         }
         // Full-bleed art: no bar background or blur band under the navigation bar.
         .detailPageChrome()
@@ -114,7 +114,7 @@ struct AlbumDetailView: View {
         if let date = details?.premiereDate {
             // Jellyfin stores release dates at midnight UTC; local time would show the day before.
             Text(date.formatted(Date.FormatStyle(date: .long, time: .omitted, timeZone: .gmt)))
-                .font(theme.typography.itemMetadata)
+                .textStyle(.itemMetadata)
                 .foregroundStyle(theme.palette.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, theme.spacing.screenInset)
@@ -136,7 +136,7 @@ struct AlbumDetailView: View {
 
     @ViewBuilder private var trackList: some View {
         if model.isLoading {
-            LoadingMark().padding(theme.spacing.xxl)
+            LoadingMark().padding(theme.grid.sectionSpace)
         } else if model.isNoLongerOnServer {
             EmptyState("No Longer on Your Server", message: "This album was moved or removed on your server, so its download can't play. If it was moved, download it again from Music.") {
                 Button("Remove Download", glyph: .trash) {
@@ -155,10 +155,10 @@ struct AlbumDetailView: View {
                 ForEach(model.discs, id: \.number) { disc in
                     if let number = disc.number {
                         Text("Disc \(number)")
-                            .font(theme.typography.caption)
+                            .textStyle(.caption)
                             .foregroundStyle(theme.palette.textSecondary)
                             .padding(.horizontal, theme.spacing.screenInset)
-                            .padding(.top, theme.spacing.lg)
+                            .padding(.top, theme.grid.lines(1))
                             .padding(.bottom, theme.spacing.xs)
                     }
                     ForEach(disc.rows, id: \.track.id) { row in
@@ -176,12 +176,7 @@ struct AlbumDetailView: View {
                             .padding(.vertical, theme.spacing.md)
                         }
                         // The ⋯ tap area is wider than its glyph; this lines the glyph up with the inset.
-                        .padding(.trailing, theme.spacing.screenInset - 12)
-                        if track.id != disc.rows.last?.track.id {
-                            Divider()
-                                .overlay(theme.palette.separator)
-                                .padding(.leading, theme.spacing.screenInset + 24 + theme.spacing.md)
-                        }
+                        .padding(.trailing, theme.spacing.screenInset - theme.spacing.md)
                     }
                 }
             }

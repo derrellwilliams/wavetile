@@ -16,23 +16,25 @@ struct EpisodeRow: View {
 
     var body: some View {
         // A tap gesture, not a Button: the play pill and ⋯ menu inside must stay tappable.
-        HStack(alignment: .top, spacing: theme.spacing.md) {
+        // The art's top meets the caption's cap height; the text stacks on its own lines.
+        HStack(alignment: .firstTextBaseline, spacing: theme.grid.gutter) {
             if showsArtwork {
                 ArtworkView(.unsized(item.artworkURL, maxPixelWidth: 168), cornerRadius: theme.radius.small)
-                    .frame(width: 56)
+                    .gridSpan(theme.grid.smallCover, square: true)
+                    .capAligned(to: .caption)
             }
-            VStack(alignment: .leading, spacing: theme.spacing.xs) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(caption)
-                    .font(theme.typography.caption)
+                    .textStyle(.caption)
                     .foregroundStyle(theme.palette.textSecondary)
                     .textCase(.uppercase)
                 Text(item.episode.title)
-                    .font(theme.typography.body)
+                    .textStyle(.body)
                     .foregroundStyle(theme.palette.textPrimary)
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                 if !item.episode.summary.isEmpty {
                     Text(item.episode.summary)
-                        .font(theme.typography.itemSubtitle)
+                        .textStyle(.itemSubtitle)
                         .foregroundStyle(theme.palette.textSecondary)
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? 4 : 2)
                 }
@@ -42,14 +44,14 @@ struct EpisodeRow: View {
                     if item.episode.isSaved {
                         Glyph.saved.image
                             .resizable()
-                            .frame(width: 16, height: 16)
+                            .frame(width: theme.artwork.rowStatusIcon, height: theme.artwork.rowStatusIcon)
                             .foregroundStyle(theme.palette.accent)
                             .accessibilityLabel("Saved")
                     }
                     Spacer(minLength: 0)
                     EpisodeMenuButton(item: item)
                 }
-                .padding(.top, theme.spacing.xxs)
+                .padding(.top, theme.spacing.sm)
             }
             .multilineTextAlignment(.leading)
         }
@@ -88,15 +90,15 @@ struct EpisodePlayButton: View {
             HStack(spacing: theme.spacing.xs) {
                 (isPlaying ? Glyph.pause : Glyph.play).image
                     .resizable()
-                    .frame(width: 12, height: 12)
+                    .frame(width: theme.artwork.pillIcon, height: theme.artwork.pillIcon)
                 if item.episode.isInProgress && !isCurrent {
                     ProgressView(value: item.episode.progress)
                         .progressViewStyle(.linear)
                         .tint(theme.palette.accent)
-                        .frame(width: 28)
+                        .frame(width: theme.artwork.pillProgress)
                 }
                 Text(isCurrent ? liveStatus : EpisodeFormat.status(item.episode))
-                    .font(theme.typography.mono(.caption))
+                    .textStyle(.monoCaption)
             }
         }
         .buttonStyle(.tinted(.small))
@@ -119,7 +121,7 @@ struct EpisodeDownloadBadge: View {
 
     var body: some View {
         if let record = podcasts.downloadStates[episodeID] {
-            DownloadIcon(state: record.indicator, title: record.indicator.episodeTitle, size: 16)
+            DownloadIcon(state: record.indicator, title: record.indicator.episodeTitle, size: theme.artwork.rowStatusIcon)
                 .foregroundStyle(theme.palette.textSecondary)
         }
     }
@@ -200,14 +202,14 @@ struct EpisodeDownloadStatusSheet: View {
                     Text(message)
                     if let record, record.state == .downloading, record.progress.isFinite {
                         Text("\(Int(min(max(record.progress, 0), 1) * 100))% downloaded")
-                            .font(theme.typography.itemMetadata)
+                            .textStyle(.itemMetadata)
                     }
                 }
                 Section {
                     Button("Cancel and Remove Download", role: .destructive) { confirmCancel = true }
                 }
             }
-            .font(theme.typography.itemTitle)
+            .textStyle(.itemTitle)
             .navigationTitle("Download Status")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
@@ -254,7 +256,7 @@ struct EpisodeMenuButton: View {
         } label: {
             Glyph.more.image
                 .foregroundStyle(theme.palette.accent)
-                .frame(width: 44, height: 44)
+                .frame(width: theme.grid.minTapTarget, height: theme.grid.minTapTarget)
                 .contentShape(.rect)
         }
         .accessibilityLabel("More for \(item.episode.title)")
@@ -313,24 +315,25 @@ struct EpisodeCard: View {
         let sourceID = "\(context)-\(item.id)"
         // A button, not a tap gesture, so the card presses in under the finger like album tiles.
         Button { push(.episode(id: item.id, sourceID: sourceID, playSource: playSource)) } label: {
-            VStack(alignment: .leading, spacing: theme.spacing.sm) {
+            // As an album tile: two sub-units under the art, then the text on its 20pt lines.
+            VStack(alignment: .leading, spacing: 0) {
                 ArtworkView(.unsized(item.artworkURL, maxPixelWidth: 840), cornerRadius: theme.radius.small)
-                // Title and show read as one unit, so they sit closer than the rest of the card.
-                VStack(alignment: .leading, spacing: theme.spacing.xs) {
+                    .padding(.bottom, theme.spacing.sm)
+                VStack(alignment: .leading, spacing: 0) {
                     Text(item.episode.title)
-                        .font(theme.typography.itemTitle)
+                        .textStyle(.itemTitle)
                         .foregroundStyle(theme.palette.textPrimary)
                         .lineLimit(2, reservesSpace: true)
                         .multilineTextAlignment(.leading)
                     Text(item.show.title)
-                        .font(theme.typography.itemSubtitle)
+                        .textStyle(.itemSubtitle)
                         .foregroundStyle(theme.palette.textSecondary)
                         .lineLimit(1)
                 }
                 // Time left as plain text, matching album tiles; tapping the card opens the episode.
                 if showsStatus {
                     Text(EpisodeFormat.status(item.episode))
-                        .font(theme.typography.itemMetadata)
+                        .textStyle(.itemMetadata)
                         .foregroundStyle(theme.palette.textSecondary)
                 }
             }

@@ -13,13 +13,20 @@ public struct WaveMark: View {
     private let strength: Double
     private let lineWidth: CGFloat?
     private let color: Color?
+    private let period: Double
+    private let scrub: Double
 
-    /// `strength` is how far the ripple swells each lobe (0.32 = 32%); `lineWidth` defaults to the
-    /// drawn stroke at `width`; `color` defaults to the accent.
-    public init(isAnimating: Bool = false, width: CGFloat = 92, strength: Double = 0.32, lineWidth: CGFloat? = nil, color: Color? = nil) {
+    /// `strength` is how far the ripple swells each lobe (0.32 = 32%); `period` is the seconds it
+    /// takes to cross the line; `lineWidth` defaults to the drawn stroke at `width`; `color`
+    /// defaults to the accent. `scrub` moves a ripple by hand, alongside any animation: 0 is the
+    /// resting line, and from there the ripple swells in and travels as it grows (a pull to
+    /// refresh's progress, where 1 starts the refresh).
+    public init(isAnimating: Bool = false, width: CGFloat = 92, strength: Double = 0.32, period: Double = WaveMark.period, scrub: Double = 0, lineWidth: CGFloat? = nil, color: Color? = nil) {
         self.isAnimating = isAnimating
         self.width = width
         self.strength = strength
+        self.period = period
+        self.scrub = scrub
         self.lineWidth = lineWidth
         self.color = color
     }
@@ -39,7 +46,8 @@ public struct WaveMark: View {
                 : stoppedAt.map { 1 - Self.rampIn(date.timeIntervalSince($0)) } ?? 0
             // A shape, not a Canvas: in track rows a Canvas kept its first frame while the
             // timeline ticked, so the playing marker sat still.
-            WaveShape(swell: Self.swell(at: date.timeIntervalSince(Self.epoch), strength: strength * level))
+            let animated = Self.swell(at: date.timeIntervalSince(Self.epoch), period: period, strength: strength * level)
+            WaveShape(swell: Self.adding(animated, scrubbed))
                 .stroke(color ?? theme.palette.accent, style: StrokeStyle(lineWidth: lineWidth ?? Self.lineWidth(forWidth: width), lineCap: .round))
         }
         // Room above and below for the ripple's tallest swell.
@@ -59,6 +67,25 @@ public struct WaveMark: View {
             stoppedAt = nil
         }
     }
+
+    /// The hand-moved ripple, or nil at rest. Reduce Motion holds the resting line, as the pull
+    /// to refresh's mark does.
+    private var scrubbed: [CGFloat]? {
+        guard scrub > 0, !reduceMotion else { return nil }
+        return Self.swell(at: scrub * Self.scrubTravel, period: 1, strength: Self.scrubStrength * min(1, scrub))
+    }
+
+    /// Two ripples on one line: each lobe's swell beyond the drawn shape adds up.
+    static func adding(_ swell: [CGFloat], _ other: [CGFloat]?) -> [CGFloat] {
+        guard let other else { return swell }
+        return zip(swell, other).map { $0 + $1 - 1 }
+    }
+
+    /// How many times a scrubbed ripple crosses the line by a scrub of 1.
+    static let scrubTravel = 0.5
+    /// How far a full scrub swells each lobe: a little less than the animated ripple, so the
+    /// pull reads without the line thrashing.
+    static let scrubStrength = 0.25
 
     /// Shared phase origin, so every mark on screen ripples in step.
     static let epoch = Date()

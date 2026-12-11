@@ -64,6 +64,19 @@ public struct AlbumGenreRecord: Codable, Hashable, Sendable, FetchableRecord, Pe
     }
 }
 
+/// One of a track's artists (Jellyfin's `ArtistItems`), so an artist's page can list the
+/// albums they appear on without being the album artist: compilations, features, soundtracks.
+public struct TrackArtistRecord: Codable, Hashable, Sendable, FetchableRecord, PersistableRecord {
+    public static let databaseTableName = "trackArtist"
+    public var trackID: String
+    public var artistID: String
+
+    public init(trackID: String, artistID: String) {
+        self.trackID = trackID
+        self.artistID = artistID
+    }
+}
+
 public struct TrackRecord: Codable, Hashable, Sendable, Identifiable, FetchableRecord, PersistableRecord {
     public static let databaseTableName = "track"
     public var id: String
@@ -120,14 +133,17 @@ public struct PlaylistRecord: Codable, Hashable, Sendable, Identifiable, Fetchab
     public var trackCount: Int
     public var durationMs: Int
     public var generation: Int
+    /// When the playlist was made on the server, for its generated cover's caption.
+    public var dateCreated: Date?
 
-    public init(id: String, name: String, imageTag: String?, trackCount: Int, durationMs: Int, generation: Int) {
+    public init(id: String, name: String, imageTag: String?, trackCount: Int, durationMs: Int, generation: Int, dateCreated: Date? = nil) {
         self.id = id
         self.name = name
         self.imageTag = imageTag
         self.trackCount = trackCount
         self.durationMs = durationMs
         self.generation = generation
+        self.dateCreated = dateCreated
     }
 }
 
@@ -179,14 +195,17 @@ public struct CollectionRecord: Codable, Hashable, Sendable, Identifiable, Fetch
     public var imageTag: String?
     public var albumCount: Int
     public var generation: Int
+    /// When the collection was made on the server, for its generated cover's caption.
+    public var dateCreated: Date?
 
-    public init(id: String, name: String, sortName: String, imageTag: String?, albumCount: Int, generation: Int) {
+    public init(id: String, name: String, sortName: String, imageTag: String?, albumCount: Int, generation: Int, dateCreated: Date? = nil) {
         self.id = id
         self.name = name
         self.sortName = sortName
         self.imageTag = imageTag
         self.albumCount = albumCount
         self.generation = generation
+        self.dateCreated = dateCreated
     }
 }
 

@@ -44,11 +44,11 @@ public struct MiniPlayerBar: View {
                 // Explicit: the accessory's glass picks its own text color, which turned white
                 // (invisible) over the Light theme's tan.
                 Text(title)
-                    .font(theme.typography.itemTitle)
+                    .textStyle(.itemTitle)
                     .foregroundStyle(theme.palette.textPrimary)
                 if placement != .inline {
                     Text(subtitle)
-                        .font(theme.typography.caption)
+                        .textStyle(.caption)
                         // The main tan, like the title: the subtle tan washed out when the glass
                         // turns light over light artwork.
                         .foregroundStyle(theme.palette.textPrimary)

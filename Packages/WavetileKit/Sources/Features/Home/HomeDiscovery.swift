@@ -19,7 +19,7 @@ struct WelcomeCard: View {
             HStack(spacing: theme.spacing.sm) {
                 hand
                 Text("Hi, \(greetingName)!")
-                    .font(theme.typography.title)
+                    .textStyle(.title)
                     .foregroundStyle(theme.palette.textPrimary)
             }
             .accessibilityElement(children: .ignore)
@@ -32,11 +32,13 @@ struct WelcomeCard: View {
                     Text("Into podcasts? Turn them on from your profile.")
                 }
             }
-            // The artist bio's style: body size, secondary color.
-            .font(theme.typography.body)
+            // Running text, as the artist bio: reading lines, secondary color.
+            .textStyle(.reading)
+            .readingMeasure()
             .foregroundStyle(theme.palette.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // The card spans the content width; its text is inset four sub-units inside it.
         .padding(theme.spacing.lg)
         .background(theme.palette.surface, in: .rect(cornerRadius: theme.radius.card))
         .padding(.horizontal, theme.spacing.screenInset)
@@ -53,7 +55,8 @@ struct WelcomeCard: View {
     private var hand: some View {
         Glyph.wave.image
             .resizable()
-            .frame(width: 28, height: 28)
+            // One title line tall, so it sits on the greeting's line.
+            .frame(width: Theme.TextStyle.title.lineHeight, height: Theme.TextStyle.title.lineHeight)
             .foregroundStyle(theme.palette.accent)
             .keyframeAnimator(initialValue: 0.0, trigger: waves) { content, angle in
                 content.rotationEffect(.degrees(angle), anchor: UnitPoint(x: 0.3, y: 0.85))
@@ -96,7 +99,7 @@ struct PlaylistLink: View {
             AlbumTile(
                 title: playlist.name,
                 subtitle: "\(playlist.trackCount) song\(playlist.trackCount == 1 ? "" : "s")",
-                artwork: store.cover(for: playlist.id, tag: playlist.imageTag, maxPixelWidth: 480),
+                artwork: store.cover(for: playlist, maxPixelWidth: 480),
                 subtitleIsMetadata: true,
                 isDownloaded: downloads.available.playlistIDs.contains(playlist.id)
             )
@@ -130,7 +133,7 @@ struct CollectionLink: View {
             AlbumTile(
                 title: collection.name,
                 subtitle: "\(collection.albumCount) album\(collection.albumCount == 1 ? "" : "s")",
-                artwork: store.cover(for: collection.id, tag: collection.imageTag, maxPixelWidth: 480),
+                artwork: store.cover(for: collection, maxPixelWidth: 480),
                 subtitleIsMetadata: true,
                 isDownloaded: downloads.available.collectionIDs.contains(collection.id)
             )
@@ -149,7 +152,7 @@ struct ArtistSpotlightShelf: View {
     var body: some View {
         ShelfSection(items: spotlight.albums) {
             Text(spotlight.name)
-                .font(theme.typography.sectionHeader)
+                .textStyle(.sectionHeader)
                 .foregroundStyle(theme.palette.textPrimary)
                 .lineLimit(1)
                 .accessibilityAddTraits(.isHeader)

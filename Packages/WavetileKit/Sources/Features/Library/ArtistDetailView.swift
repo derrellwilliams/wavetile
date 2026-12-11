@@ -6,7 +6,7 @@ import Playback
 import SwiftUI
 
 /// Artist page: full-bleed artist photo, name, Play and Shuffle, the start of the bio, then
-/// albums and similar artists from the same library.
+/// albums, albums they appear on and similar artists from the same library.
 struct ArtistDetailView: View {
     @ObserveInjection var inject
     @Environment(\.theme) private var theme
@@ -16,6 +16,8 @@ struct ArtistDetailView: View {
     let artistID: String
     let name: String
     @State private var albums: [AlbumRecord] = []
+    /// Albums with their songs under another album artist (compilations, features).
+    @State private var appearsOn: [AlbumRecord] = []
     /// Resolved once; reading the database from `body` would run on every render.
     @State private var imageTag: String??
     /// The bio, fetched when the page opens (it isn't synced).
@@ -29,13 +31,12 @@ struct ArtistDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: theme.spacing.xl) {
+            VStack(alignment: .leading, spacing: theme.grid.lines(1)) {
                 VStack(spacing: theme.spacing.md) {
                     ArtworkHero(artwork: artwork)
                     Text(name)
-                        .font(theme.typography.largeTitle)
+                        .textStyle(.largeTitle)
                         .tracking(theme.typography.displayTracking)
-                        .lineSpacing(theme.typography.titleLeading)
                         .foregroundStyle(theme.palette.textPrimary)
                         .lineLimit(2)
                         .minimumScaleFactor(0.6)
@@ -51,23 +52,8 @@ struct ArtistDetailView: View {
                     }
                 }
 
-                if !albums.isEmpty {
-                    Text("Albums")
-                        .font(theme.typography.sectionHeader)
-                        .foregroundStyle(theme.palette.textPrimary)
-                        .padding(.horizontal, theme.spacing.screenInset)
-                        .accessibilityAddTraits(.isHeader)
-                    LazyVGrid(
-                        columns: [GridItem(.adaptive(minimum: theme.artwork.shelfTileWidth - 8), spacing: theme.spacing.lg)],
-                        alignment: .leading,
-                        spacing: theme.spacing.xl
-                    ) {
-                        ForEach(albums) { album in
-                            AlbumLink(album: album.summary, context: "artist")
-                        }
-                    }
-                    .padding(.horizontal, theme.spacing.screenInset)
-                }
+                albumGrid("Albums", albums, context: "artist")
+                albumGrid("Appears On", appearsOn, context: "artist-appears-on")
 
                 if !similar.isEmpty {
                     ShelfSection("Similar Artists", items: similar) { artist in
@@ -75,7 +61,7 @@ struct ArtistDetailView: View {
                     }
                 }
             }
-            .padding(.bottom, theme.spacing.xxl)
+            .padding(.bottom, theme.grid.tailSpace)
         }
         // Full-bleed art: no bar background or blur band under the navigation bar.
         .detailPageChrome()
@@ -101,6 +87,11 @@ struct ArtistDetailView: View {
             } catch { Log.observationFailed(error) }
         }
         .task {
+            do {
+                for try await value in store.observe(store.database.appearsOnAlbums(artistID: artistID)) { appearsOn = value }
+            } catch { Log.observationFailed(error) }
+        }
+        .task {
             let loaded = try? await store.api.details(itemID: artistID)
             withAnimation(theme.motion.smooth) { details = loaded }
         }
@@ -111,6 +102,28 @@ struct ArtistDetailView: View {
             withAnimation(theme.motion.smooth) { similar = artists }
         }
         .enableInjection()
+    }
+
+    /// A titled two-column grid of albums (half-width covers); nothing when there are none.
+    @ViewBuilder
+    private func albumGrid(_ title: String, _ albums: [AlbumRecord], context: String) -> some View {
+        if !albums.isEmpty {
+            Text(title)
+                .textStyle(.sectionHeader)
+                .foregroundStyle(theme.palette.textPrimary)
+                .padding(.horizontal, theme.spacing.screenInset)
+                .accessibilityAddTraits(.isHeader)
+            LazyVGrid(
+                columns: theme.grid.coverColumns(theme.grid.halfCover),
+                alignment: .leading,
+                spacing: theme.grid.gutter
+            ) {
+                ForEach(albums) { album in
+                    AlbumLink(album: album.summary, context: context)
+                }
+            }
+            .padding(.horizontal, theme.spacing.screenInset)
+        }
     }
 
     /// Play and Shuffle across every album, as on the album page.
@@ -143,7 +156,7 @@ private struct SimilarArtistLink: View {
                 ArtworkView(store.artwork(itemID: artist.id, tag: artist.imageTag, maxPixelWidth: 480))
                     .clipShape(.circle)
                 Text(artist.name)
-                    .font(theme.typography.itemTitle)
+                    .textStyle(.itemTitle)
                     .foregroundStyle(theme.palette.textPrimary)
                     .lineLimit(1)
             }

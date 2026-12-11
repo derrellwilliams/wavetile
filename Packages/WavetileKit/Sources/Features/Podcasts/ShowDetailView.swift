@@ -33,7 +33,7 @@ struct ShowDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: theme.spacing.xl) {
+            VStack(spacing: theme.grid.lines(1)) {
                 VStack(spacing: theme.spacing.md) {
                     // Same as an episode: a smaller square over a blur of the art.
                     ArtworkSpotlight(artwork: .unsized(artworkURL, maxPixelWidth: 720)) {
@@ -48,7 +48,7 @@ struct ShowDetailView: View {
                     }
                 }
             }
-            .padding(.bottom, theme.spacing.xxl)
+            .padding(.bottom, theme.grid.tailSpace)
         }
         // The blurred art runs under the navigation bar: no bar background or blur band.
         .detailPageChrome()
@@ -184,7 +184,7 @@ struct ShowDetailView: View {
 
     @ViewBuilder private var content: some View {
         if isLoading && episodes.isEmpty {
-            LoadingMark().padding(theme.spacing.xxl)
+            LoadingMark().padding(theme.grid.sectionSpace)
         } else if let errorMessage, episodes.isEmpty {
             EmptyState("Couldn't Load Show", message: errorMessage) {
                 Button("Retry") {
@@ -198,36 +198,35 @@ struct ShowDetailView: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 HStack {
                     Text("Episodes")
-                        .font(theme.typography.sectionHeader)
+                        .textStyle(.sectionHeader)
                         .foregroundStyle(theme.palette.textPrimary)
                         .accessibilityAddTraits(.isHeader)
                     Spacer()
                     if show?.hidePlayed == true {
                         Text("Unplayed")
-                            .font(theme.typography.caption)
+                            .textStyle(.caption)
                             .foregroundStyle(theme.palette.textSecondary)
                     }
                     if !seasons.isEmpty { seasonMenu }
                 }
                 if episodes.count >= 8 {
                     EpisodeSearchField(text: $query)
-                        .padding(.top, theme.spacing.md)
+                        .padding(.top, theme.spacing.lg)
                 }
                 ForEach(visibleEpisodes) { item in
                     EpisodeRow(item: item, showsArtwork: false)
-                    Divider().overlay(theme.palette.separator)
                 }
                 if !episodes.isEmpty, visibleEpisodes.isEmpty {
                     Text("No episodes match.")
-                        .font(theme.typography.itemSubtitle)
+                        .textStyle(.itemSubtitle)
                         .foregroundStyle(theme.palette.textSecondary)
-                        .padding(.vertical, theme.spacing.xl)
+                        .padding(.vertical, theme.grid.lines(1))
                 }
                 if episodes.isEmpty {
                     Text(show?.hidePlayed == true ? "You've played every episode." : "No episodes yet.")
-                        .font(theme.typography.itemSubtitle)
+                        .textStyle(.itemSubtitle)
                         .foregroundStyle(theme.palette.textSecondary)
-                        .padding(.vertical, theme.spacing.xl)
+                        .padding(.vertical, theme.grid.lines(1))
                 }
             }
             .padding(.horizontal, theme.spacing.screenInset)
@@ -314,19 +313,19 @@ private struct EpisodeSearchField: View {
         HStack(spacing: theme.spacing.sm) {
             Glyph.search.image
                 .resizable()
-                .frame(width: 16, height: 16)
+                .frame(width: theme.artwork.rowStatusIcon, height: theme.artwork.rowStatusIcon)
                 .foregroundStyle(theme.palette.textSecondary)
             TextField("Search Episodes", text: $text)
-                .font(theme.typography.body)
+                .textStyle(.body)
                 .submitLabel(.search)
                 .autocorrectionDisabled()
             if !text.isEmpty {
-                GlyphButton("Clear Search", glyph: .close, size: 14) { text = "" }
+                GlyphButton("Clear Search", glyph: .close, size: theme.artwork.rowStatusIcon) { text = "" }
                     .foregroundStyle(theme.palette.textSecondary)
             }
         }
         .padding(.horizontal, theme.spacing.md)
-        .frame(minHeight: 44)
+        .frame(minHeight: theme.grid.minTapTarget)
         .background(theme.palette.surface, in: .capsule)
     }
 }
@@ -364,9 +363,9 @@ struct AllShowsView: View {
     var body: some View {
         ScrollView {
             LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: theme.artwork.shelfTileWidth - 8), spacing: theme.spacing.lg)],
+                columns: theme.grid.coverColumns(theme.grid.halfCover),
                 alignment: .leading,
-                spacing: theme.spacing.xl
+                spacing: theme.grid.gutter
             ) {
                 ForEach(shows) { summary in
                     NavigationLink(value: PodcastRoute.show(zoomRoute(summary.show))) {
@@ -382,7 +381,8 @@ struct AllShowsView: View {
                 }
             }
             .padding(.horizontal, theme.spacing.screenInset)
-            .padding(.vertical, theme.spacing.lg)
+            .padding(.top, theme.grid.headSpace)
+            .padding(.bottom, theme.grid.tailSpace)
         }
         .overlay {
             if shows.isEmpty {

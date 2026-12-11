@@ -8,18 +8,18 @@ import SwiftUI
 public struct ArtworkSpotlight: View {
     @Environment(\.theme) private var theme
     private let artwork: ArtworkSource
-    private let size: CGFloat
+    /// A fixed size, or nil for the spotlight cover (10 of 14 grid columns, centered).
+    private let size: CGFloat?
     private let onFailure: (@MainActor @Sendable () -> Void)?
 
-    /// Space below the art inside this view.
-    private let gap: CGFloat = 40
+    /// Space below the art inside this view: two modules.
     /// How far the color runs past this view, behind the title, while it fades out.
     private let overhang: CGFloat = 120
     /// Length of the fade; it starts just above the art's bottom edge.
     private let fade: CGFloat = 200
 
     /// `onFailure` runs when the art can't be loaded, so the caller can try another URL.
-    public init(artwork: ArtworkSource, size: CGFloat = 232, onFailure: (@MainActor @Sendable () -> Void)? = nil) {
+    public init(artwork: ArtworkSource, size: CGFloat? = nil, onFailure: (@MainActor @Sendable () -> Void)? = nil) {
         self.artwork = artwork
         self.size = size
         self.onFailure = onFailure
@@ -27,12 +27,12 @@ public struct ArtworkSpotlight: View {
 
     public var body: some View {
         ArtworkView(artwork, cornerRadius: theme.radius.small, onFailure: onFailure)
-            .frame(width: size, height: size)
+            .modifier(SpotlightSize(size: size))
             .shadow(color: .black.opacity(0.35), radius: 20, y: 10)
             // Clears the status bar and the navigation bar's buttons (the page runs under them),
-            // with room to breathe below the grouped toolbar actions.
-            .padding(.top, 118)
-            .padding(.bottom, gap)
+            // with room to breathe below the grouped toolbar actions: six modules.
+            .padding(.top, theme.grid.lines(6))
+            .padding(.bottom, theme.grid.sectionSpace)
             .frame(maxWidth: .infinity)
             // Extends below the view so the fade can be long without pushing the title down.
             .background(alignment: .top) { backdrop.padding(.bottom, -overhang) }
@@ -78,6 +78,20 @@ public struct ArtworkSpotlight: View {
             }
         case .placeholder, .generated:
             ArtworkView(artwork, cornerRadius: 0).blur(radius: 80)
+        }
+    }
+}
+
+/// A fixed square, or the grid's spotlight cover.
+private struct SpotlightSize: ViewModifier {
+    @Environment(\.theme) private var theme
+    let size: CGFloat?
+
+    func body(content: Content) -> some View {
+        if let size {
+            content.frame(width: size, height: size)
+        } else {
+            content.gridSpan(theme.grid.spotlightCover, square: true)
         }
     }
 }

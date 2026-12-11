@@ -50,7 +50,7 @@ struct PodcastsView: View {
 
     private var page: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: theme.spacing.xxl) {
+            LazyVStack(alignment: .leading, spacing: theme.grid.sectionSpace) {
                 OfflineNotice(podcasts: true)
                 if !hasShows {
                     emptyState
@@ -66,7 +66,8 @@ struct PodcastsView: View {
                 }
                 libraryLinks
             }
-            .padding(.vertical, theme.spacing.lg)
+            .padding(.top, theme.grid.headSpace)
+            .padding(.bottom, theme.grid.tailSpace)
         }
         .themedBackground()
         // The offline notice (and dimming) slide in and out.
@@ -109,7 +110,6 @@ struct PodcastsView: View {
                     LinkRow(title: list.title, glyph: list.glyph)
                 }
                 .buttonStyle(.plain)
-                LinkRowDivider()
             }
             NavigationLink(value: PodcastRoute.shows) {
                 LinkRow(title: "Shows", glyph: .collection)

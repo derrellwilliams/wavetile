@@ -27,6 +27,7 @@ struct SettingsDrawer: View {
                 profileHeader
             }
             .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
 
             Section("Account") {
                 SettingsValue("Server", glyph: .server, value: session.serverName)
@@ -129,18 +130,19 @@ struct SettingsDrawer: View {
     }
 
     private var profileHeader: some View {
-        VStack(alignment: .leading, spacing: theme.spacing.md) {
+        // Avatar (72) + one module + name and server (28 + 20): seven modules.
+        VStack(alignment: .leading, spacing: theme.grid.module) {
             Avatar()
-            VStack(alignment: .leading, spacing: theme.spacing.xxs) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(session.userName)
-                    .font(theme.typography.title)
+                    .textStyle(.title)
                 Text(session.serverName)
-                    .font(theme.typography.itemSubtitle)
+                    .textStyle(.itemSubtitle)
                     .foregroundStyle(theme.palette.textSecondary)
             }
             .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
         }
-        .padding(.top, theme.spacing.lg)
+        .padding(.top, theme.grid.lines(1))
     }
 }
 

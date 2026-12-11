@@ -94,7 +94,7 @@ struct DownloadedView: View {
     @ViewBuilder private var podcastContent: some View {
         if episodesLoaded, episodes.isEmpty {
             EmptyPrompt("No Downloaded Episodes Yet", message: "Download any episode to listen without a connection.")
-                .padding(.top, theme.spacing.lg)
+                .padding(.top, theme.grid.lines(1))
         } else {
             PodcastDownloadsList(items: episodes)
         }
@@ -107,14 +107,14 @@ struct DownloadedView: View {
     }
 
     private var musicContent: some View {
-        VStack(alignment: .leading, spacing: theme.spacing.lg) {
+        VStack(alignment: .leading, spacing: theme.grid.lines(1)) {
             if collectionsLoaded, collections.isEmpty {
                 EmptyPrompt("No Downloaded Music Yet", message: "Download any album or playlist to play it without a connection.")
             } else {
                 LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: theme.artwork.shelfTileWidth - 8), spacing: theme.spacing.lg)],
+                    columns: theme.grid.coverColumns(theme.grid.halfCover),
                     alignment: .leading,
-                    spacing: theme.spacing.xl
+                    spacing: theme.grid.gutter
                 ) {
                     ForEach(collections) { item in
                         tile(item)
@@ -125,13 +125,15 @@ struct DownloadedView: View {
                 .padding(.horizontal, theme.spacing.screenInset)
             }
         }
-        .padding(.vertical, theme.spacing.lg)
+        .padding(.top, theme.grid.headSpace)
+        .padding(.bottom, theme.grid.tailSpace)
     }
 
     @ViewBuilder private func tile(_ item: DownloadedCollection) -> some View {
         let collection = item.collection
         NavigationLink(value: library.route(for: collection)) {
-            VStack(alignment: .leading, spacing: theme.spacing.xs) {
+            // As an album tile: two sub-units under the art, then the text on its 20pt lines.
+            VStack(alignment: .leading, spacing: 0) {
                 ArtworkView(library.artwork(for: collection, maxPixelWidth: 480))
                     .overlay(alignment: .bottomTrailing) {
                         if item.status.isInProgress || item.status.paused > 0 {
@@ -140,17 +142,21 @@ struct DownloadedView: View {
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("Download status")
-                                .frame(width: 22, height: 22)
-                                .padding(6)
+                                // The download mark's 24pt disc: a 16pt ring and one sub-unit around it.
+                                .frame(width: theme.artwork.rowStatusIcon, height: theme.artwork.rowStatusIcon)
+                                .padding(theme.spacing.xs)
                                 .background(.black.opacity(0.55), in: .circle)
                                 .padding(theme.spacing.sm)
                         }
                     }
+                    .padding(.bottom, theme.spacing.sm)
                 Text(collection.name)
-                    .font(theme.typography.itemTitle)
+                    .textStyle(.itemTitle)
                     .foregroundStyle(theme.palette.textPrimary)
+                // The artist (or "Playlist") in Inter like every name under an item; status lines
+                // ("3 of 12 songs") are metadata, in mono.
                 Text(subtitle(item))
-                    .font(theme.typography.itemMetadata)
+                    .textStyle(subtitleIsStatus(item) ? .itemMetadata : .itemSubtitle)
                     .foregroundStyle(theme.palette.textSecondary)
             }
             .lineLimit(1)
@@ -170,6 +176,10 @@ struct DownloadedView: View {
         if item.status.isInProgress { return "\(item.status.done) of \(item.status.total) songs" }
         if item.status.failed > 0 { return "\(item.status.failed) failed" }
         return item.collection.subtitle
+    }
+
+    private func subtitleIsStatus(_ item: DownloadedCollection) -> Bool {
+        item.isStale || item.status.paused > 0 || item.status.isInProgress || item.status.failed > 0
     }
 }
 
@@ -199,6 +209,6 @@ extension LibraryStore {
     func artwork(for download: DownloadCollectionRecord, maxPixelWidth: Int) -> ArtworkSource {
         download.kind == .album
             ? artwork(itemID: download.id, tag: download.imageTag, maxPixelWidth: maxPixelWidth)
-            : cover(for: download.id, tag: download.imageTag, maxPixelWidth: maxPixelWidth)
+            : cover(for: download.id, tag: download.imageTag, name: download.name, maxPixelWidth: maxPixelWidth)
     }
 }

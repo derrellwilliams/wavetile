@@ -20,14 +20,15 @@ public struct ExpandableText: View {
 
     public var body: some View {
         Text(text)
-            .font(theme.typography.body)
+            .textStyle(.reading)
             .foregroundStyle(theme.palette.textSecondary)
             .lineLimit(isExpanded ? nil : lineLimit)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .readingMeasure()
             // Compares the clipped height with the full one, so Read More shows only when needed.
             .background {
                 Text(text)
-                    .font(theme.typography.body)
+                    .textStyle(.reading)
                     .fixedSize(horizontal: false, vertical: true)
                     .hidden()
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { full = $0 }
@@ -45,10 +46,10 @@ public struct ExpandableText: View {
             withAnimation(theme.motion.smooth) { isExpanded = true }
         } label: {
             Text("Read More")
-                .font(theme.typography.body)
+                .textStyle(.reading)
                 .foregroundStyle(theme.palette.accent)
                 // A wide fade, so the words under it trail off instead of being cut mid-letter.
-                .padding(.leading, 56)
+                .padding(.leading, theme.spacing.lg * 4)
                 .background {
                     LinearGradient(
                         stops: [

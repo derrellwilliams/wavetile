@@ -29,7 +29,7 @@ struct EpisodeDetailView: View {
             if let item {
                 content(item)
             } else {
-                LoadingMark().padding(.top, 120)
+                LoadingMark().padding(.top, theme.grid.lines(6))
             }
         }
         .detailPageChrome()
@@ -122,7 +122,7 @@ struct EpisodeDetailView: View {
     }
 
     private func content(_ item: EpisodeItem) -> some View {
-        VStack(spacing: theme.spacing.xl) {
+        VStack(spacing: theme.grid.lines(1)) {
             VStack(spacing: theme.spacing.md) {
                 // A smaller square over a blur of the art; full-width show art read too big here.
                 ArtworkSpotlight(artwork: .unsized(item.artworkURL, maxPixelWidth: 720))
@@ -136,17 +136,18 @@ struct EpisodeDetailView: View {
                 }
             }
 
-            VStack(alignment: .leading, spacing: theme.spacing.xl) {
+            VStack(alignment: .leading, spacing: theme.grid.sectionSpace) {
                 playButton(item)
 
                 if let visibleNotes, !visibleNotes.characters.isEmpty {
-                    VStack(alignment: .leading, spacing: theme.spacing.sm) {
+                    VStack(alignment: .leading, spacing: theme.spacing.lg) {
                         Text("Show Notes")
-                            .font(theme.typography.sectionHeader)
+                            .textStyle(.sectionHeader)
                             .foregroundStyle(theme.palette.textPrimary)
                             .accessibilityAddTraits(.isHeader)
                         Text(notesExpanded ? visibleNotes : notesPreview ?? visibleNotes)
-                            .font(theme.typography.body)
+                            .textStyle(.reading)
+                            .readingMeasure()
                             .foregroundStyle(theme.palette.textPrimary)
                             .tint(theme.palette.accent)
                             .textSelection(.enabled)
@@ -163,10 +164,10 @@ struct EpisodeDetailView: View {
                 if !chapters.isEmpty {
                     VStack(alignment: .leading, spacing: 0) {
                         Text("Chapters")
-                            .font(theme.typography.sectionHeader)
+                            .textStyle(.sectionHeader)
                             .foregroundStyle(theme.palette.textPrimary)
                             .accessibilityAddTraits(.isHeader)
-                            .padding(.bottom, theme.spacing.sm)
+                            .padding(.bottom, theme.spacing.lg)
                         EpisodeChapterList(chapters: chapters, episodeID: item.id) { podcasts.play(item, from: $0.start, source: playSource) }
                     }
                 }
@@ -174,10 +175,11 @@ struct EpisodeDetailView: View {
                 hostsAndGuests(item)
 
                 if !transcript.isEmpty {
-                    VStack(alignment: .leading, spacing: theme.spacing.sm) {
+                    VStack(alignment: .leading, spacing: theme.spacing.lg) {
                         ShelfTitle("Transcript")
                         Text(transcript.prefix(3).map(\.text).joined(separator: "\n\n"))
-                            .font(theme.typography.body)
+                            .textStyle(.reading)
+                            .readingMeasure()
                             .foregroundStyle(theme.palette.textPrimary)
                             .lineLimit(6)
                         Button("Read Transcript") { showTranscript = true }
@@ -187,17 +189,17 @@ struct EpisodeDetailView: View {
             }
             .padding(.horizontal, theme.spacing.screenInset)
         }
-        .padding(.bottom, theme.spacing.xxl)
+        .padding(.bottom, theme.grid.tailSpace)
     }
 
     /// The episode's own hosts and guests, else the show's regular hosts.
     @ViewBuilder private func hostsAndGuests(_ item: EpisodeItem) -> some View {
         let people = item.episode.people.isEmpty ? item.show.people : item.episode.people
         if !people.isEmpty {
-            VStack(alignment: .leading, spacing: theme.spacing.md) {
+            VStack(alignment: .leading, spacing: theme.spacing.lg) {
                 ShelfTitle(people.contains { $0.role != "host" } ? "Hosts & Guests" : "Hosts")
                 ScrollView(.horizontal) {
-                    HStack(alignment: .top, spacing: theme.spacing.lg) {
+                    HStack(alignment: .top, spacing: theme.grid.gutter) {
                         ForEach(people, id: \.self) { PersonView(person: $0) }
                     }
                 }
@@ -273,24 +275,24 @@ private struct PersonView: View {
                     ArtworkView(.unsized(image, maxPixelWidth: 240))
                 } else {
                     Text(initials)
-                        .font(theme.typography.sectionHeader)
+                        .textStyle(.sectionHeader)
                         .foregroundStyle(theme.palette.textSecondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(theme.palette.surface)
                 }
             }
-            .frame(width: 80, height: 80)
+            .gridSpan(theme.grid.mediumCover, square: true)
             .clipShape(.circle)
             Text(person.name)
-                .font(theme.typography.itemSubtitle)
+                .textStyle(.itemSubtitle)
                 .foregroundStyle(theme.palette.textPrimary)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
             Text(person.role.capitalized)
-                .font(theme.typography.caption)
+                .textStyle(.caption)
                 .foregroundStyle(theme.palette.textSecondary)
         }
-        .frame(width: 96)
+        .gridSpan(theme.grid.mediumCover)
         .accessibilityElement(children: .combine)
     }
 
@@ -309,7 +311,7 @@ private struct TranscriptSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: theme.spacing.lg) {
+                LazyVStack(alignment: .leading, spacing: theme.grid.lines(1)) {
                     ForEach(paragraphs) { paragraph in
                         VStack(alignment: .leading, spacing: theme.spacing.xs) {
                             if paragraph.speaker != nil || paragraph.start != nil {
@@ -321,13 +323,14 @@ private struct TranscriptSheet: View {
                                     }
                                     if let speaker = paragraph.speaker {
                                         Text(speaker)
-                                            .font(theme.typography.caption)
+                                            .textStyle(.caption)
                                             .foregroundStyle(theme.palette.textSecondary)
                                     }
                                 }
                             }
                             Text(paragraph.text)
-                                .font(theme.typography.body)
+                                .textStyle(.reading)
+                                .readingMeasure()
                                 .foregroundStyle(theme.palette.textPrimary)
                                 .textSelection(.enabled)
                         }
@@ -369,7 +372,6 @@ private struct EpisodeChapterList: View {
         let current = player.current?.trackID == episodeID ? chapters.current(at: player.currentTime) : nil
         ForEach(chapters) { chapter in
             ChapterRow(chapter: chapter, isCurrent: chapter == current, verticalPadding: theme.spacing.md) { play(chapter) }
-            Divider().overlay(theme.palette.separator)
         }
     }
 }

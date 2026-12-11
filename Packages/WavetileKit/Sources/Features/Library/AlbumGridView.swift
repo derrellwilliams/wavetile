@@ -22,16 +22,17 @@ struct AlbumGridView: View {
     var body: some View {
         ScrollView {
             LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: theme.artwork.shelfTileWidth - 8), spacing: theme.spacing.lg)],
+                columns: theme.grid.coverColumns(theme.grid.halfCover),
                 alignment: .leading,
-                spacing: theme.spacing.xl
+                spacing: theme.grid.gutter
             ) {
                 ForEach(albums) { album in
                     AlbumLink(album: album.summary)
                 }
             }
             .padding(.horizontal, theme.spacing.screenInset)
-            .padding(.vertical, theme.spacing.lg)
+            .padding(.top, theme.grid.headSpace)
+            .padding(.bottom, theme.grid.tailSpace)
         }
         .overlay {
             if albums.isEmpty { LibraryEmptyState() }
@@ -74,7 +75,7 @@ struct LibraryEmptyState: View {
             VStack(spacing: theme.spacing.md) {
                 LoadingMark()
                 Text(store.statusText ?? "Syncing your library…")
-                    .font(theme.typography.itemSubtitle)
+                    .textStyle(.itemSubtitle)
                     .foregroundStyle(theme.palette.textSecondary)
             }
         } else {

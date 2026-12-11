@@ -147,7 +147,7 @@ public final class CarPlayController {
         let recent = content[0], most = content[1]
         return [
             CPListSection(items: recent.map { albumItem($0, signedIn) }, header: "Recently Played", sectionIndexTitle: nil),
-            CPListSection(items: most.map { albumItem($0, signedIn) }, header: "Most Played", sectionIndexTitle: nil),
+            CPListSection(items: most.map { albumItem($0, signedIn) }, header: "Heavy Rotation", sectionIndexTitle: nil),
         ].filter { !$0.items.isEmpty }
     }
 
@@ -307,10 +307,11 @@ public final class CarPlayController {
         loadImage(item, url: url)
     }
 
-    /// A generated cover for a playlist without server art, at CarPlay's list-image size.
+    /// A generated cover for a playlist without server art, at CarPlay's list-image size, in
+    /// the dark palette (too small for a caption).
     private func loadCover(_ item: CPListItem, seed: String) {
         Task {
-            if let image = await CoverArt.image(seed: seed, pixels: 180, scale: 2) { item.setImage(UIImage(cgImage: image)) }
+            if let image = await CoverArt.image(seed: seed, pixels: 180, scale: 2, dark: true) { item.setImage(UIImage(cgImage: image)) }
         }
     }
 

@@ -66,9 +66,20 @@ nonisolated private struct FakeLibrary: Sendable {
     /// The album every track is on, and the title albums report (default "Album <id>").
     var trackAlbum = "al1"
     var albumTitle: String?
+    /// The albums' artist by ID, and every track's artists (`ArtistItems`).
+    var albumArtistID: String?
+    var trackArtists: [String] = []
 
     func page(_ items: [String], total: Int? = nil) -> StubServer.Reply {
         .json(#"{"Items":[\#(items.joined(separator: ","))],"TotalRecordCount":\#(total ?? items.count),"StartIndex":0}"#)
+    }
+
+    private var albumArtists: String {
+        albumArtistID.map { #","AlbumArtists":[{"Id":"\#($0)","Name":"Artist \#($0)"}]"# } ?? ""
+    }
+
+    private var artistItems: String {
+        trackArtists.isEmpty ? "" : #","ArtistItems":[\#(trackArtists.map { #"{"Id":"\#($0)","Name":"Artist \#($0)"}"# }.joined(separator: ","))]"#
     }
 
     func reply(_ url: URL) -> StubServer.Reply {
@@ -90,11 +101,11 @@ nonisolated private struct FakeLibrary: Sendable {
         }
         if path.hasSuffix("/Items") {
             if types.contains("MusicAlbum") {
-                return page(albums.map { #"{"Id":"\#($0)","Name":"\#(albumTitle ?? "Album \($0)")","Type":"MusicAlbum","AlbumArtist":"Artist ar1"}"# })
+                return page(albums.map { #"{"Id":"\#($0)","Name":"\#(albumTitle ?? "Album \($0)")","Type":"MusicAlbum","AlbumArtist":"Artist ar1"\#(albumArtists)}"# })
             }
             if types.contains("Audio") {
                 let items = tracks.map {
-                    #"{"Id":"\#($0)","Name":"Track \#($0)","Type":"Audio","AlbumId":"\#(trackAlbum)","Album":"Album al1","AlbumArtist":"Artist ar1","RunTimeTicks":1800000000}"#
+                    #"{"Id":"\#($0)","Name":"Track \#($0)","Type":"Audio","AlbumId":"\#(trackAlbum)","Album":"Album al1","AlbumArtist":"Artist ar1","RunTimeTicks":1800000000\#(artistItems)}"#
                 }
                 return page(items, total: tracksReportTotal)
             }
@@ -167,6 +178,25 @@ struct LibrarySyncStubbedServerTests {
         #expect(try playlistTrackIDs(db, "pl1") == ["t1", "t2"])
         #expect(try db.syncState()?.lastCompleted != nil)
         try expectDownloadsIntact(db)
+    }
+
+    @Test func trackArtistsGiveAppearsOnAlbums() async throws {
+        let db = try LibraryDatabase.temporary()
+        var library = FakeLibrary()
+        library.albumArtistID = "ar1"
+        library.trackArtists = ["ar1", "ar2"]
+        serve(library)
+        try await makeSync(db).run()
+        let appearsOn = { (id: String) in try db.pool.read { try LibraryDatabase.appearsOnAlbums(artistID: id, in: $0).map(\.id) } }
+        // ar2 is on ar1's album; ar1's own album isn't "appears on".
+        #expect(try appearsOn("ar2") == ["al1"])
+        #expect(try appearsOn("ar1") == [])
+
+        // A later sync without ar2 on the tracks takes the album off their page.
+        library.trackArtists = ["ar1"]
+        serve(library)
+        try await makeSync(db).run()
+        #expect(try appearsOn("ar2") == [])
     }
 
     @Test func cutOffTrackPageFailsTheSyncAndKeepsEverything() async throws {

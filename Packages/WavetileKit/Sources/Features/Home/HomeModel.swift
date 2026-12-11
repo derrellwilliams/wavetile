@@ -8,6 +8,7 @@ import Persistence
 @Observable
 final class HomeModel {
     struct Shelf: Identifiable {
+        /// `mostPlayed` is shown as Heavy Rotation.
         enum Kind: String { case recentlyPlayed, mostPlayed, recentlyAdded }
         let kind: Kind
         var albums: [AlbumSummary]
@@ -16,7 +17,7 @@ final class HomeModel {
         var title: String {
             switch kind {
             case .recentlyPlayed: "Recently Played"
-            case .mostPlayed: "Most Played"
+            case .mostPlayed: "Heavy Rotation"
             case .recentlyAdded: "Recently Added"
             }
         }
@@ -37,12 +38,17 @@ final class HomeModel {
     }
 
     private(set) var shelves: [Shelf] = []
+    /// The most played albums of all time (Jellyfin's play counts), before anything Recently
+    /// Played shows is taken out to make the Heavy Rotation shelf.
+    @ObservationIgnored private var mostPlayedAll: [AlbumSummary] = []
     // Discovery shelves come from the local library alone, so Home has something to offer
     // before there's any play history. Random picks are reshuffled on pull to refresh.
     private(set) var stats: LibraryStats?
     private(set) var genreShelves: [GenreShelf] = []
     /// Up to three artists with 3+ albums, at the bottom of Home.
     private(set) var spotlights: [Spotlight] = []
+    /// Old favorites gone quiet for a month, after the first spotlight; see `rediscover`.
+    private var rediscoverPicks: [AlbumSummary] = []
     private(set) var isLoading = false
     private(set) var errorMessage: String?
     /// Called with the Recently Played albums after each load (feeds the widget).
@@ -89,6 +95,14 @@ final class HomeModel {
         (shelves.first { $0.kind == .recentlyPlayed }?.albums.count ?? 0) < 6
     }
 
+    /// Rediscover, minus anything already in Recently Played or Heavy Rotation; hidden under four.
+    var rediscover: [AlbumSummary] {
+        guard !DebugFlags.freshHome else { return [] }
+        let shown = Set(shelves.lazy.filter { $0.kind != .recentlyAdded }.flatMap(\.albums).map(\.id))
+        let albums = rediscoverPicks.filter { !shown.contains($0.id) }.prefix(16)
+        return albums.count < 4 ? [] : Array(albums)
+    }
+
     /// The welcome card: for a new listener's first visit. Only a minute or more on Home
     /// counts as a visit, so a quick open doesn't use it up and a long first session keeps it.
     var showsWelcome: Bool {
@@ -105,7 +119,7 @@ final class HomeModel {
 
     func removeFromRecentlyPlayed(_ albumID: String) {
         hiddenRecents.insert(albumID)
-        applyHiddenRecents()
+        arrangeHistoryShelves()
         onRecentlyPlayed?(shelves.first { $0.kind == .recentlyPlayed }?.albums ?? [])
     }
 
@@ -115,11 +129,34 @@ final class HomeModel {
         hiddenRecents.remove(albumID)
     }
 
-    private func applyHiddenRecents() {
-        if DebugFlags.freshHome { shelves.removeAll { $0.kind != .recentlyAdded } }
-        guard let index = shelves.firstIndex(where: { $0.kind == .recentlyPlayed }) else { return }
-        shelves[index].albums.removeAll { hiddenRecents.contains($0.id) }
-        if shelves[index].albums.isEmpty { shelves.remove(at: index) }
+    /// Takes hidden albums out of Recently Played, then rebuilds Heavy Rotation from
+    /// `mostPlayedAll` without anything Recently Played shows (removing a recent can bring one back).
+    private func arrangeHistoryShelves() {
+        if DebugFlags.freshHome {
+            shelves.removeAll { $0.kind != .recentlyAdded }
+            return
+        }
+        if let index = shelves.firstIndex(where: { $0.kind == .recentlyPlayed }) {
+            shelves[index].albums.removeAll { hiddenRecents.contains($0.id) }
+            if shelves[index].albums.isEmpty { shelves.remove(at: index) }
+        }
+        let recents = shelves.first { $0.kind == .recentlyPlayed }?.albums ?? []
+        let shown = Set(recents.prefix(Self.recentsLayout(count: recents.count).count).map(\.id))
+        let heavy = mostPlayedAll.filter { !shown.contains($0.id) }
+        shelves.removeAll { $0.kind == .mostPlayed }
+        guard !heavy.isEmpty else { return }
+        let after = shelves.firstIndex { $0.kind == .recentlyPlayed }.map { $0 + 1 } ?? 0
+        shelves.insert(Shelf(kind: .mostPlayed, albums: heavy), at: after)
+    }
+
+    /// Recently Played's grid for how many recents there are: up to 14 in two rows (one row with
+    /// three); fewer than three and the shelf is left out.
+    static func recentsLayout(count: Int) -> (rows: Int, count: Int) {
+        switch count {
+        case 4...: (2, min(count, 14))
+        case 3: (1, 3)
+        default: (1, 0)
+        }
     }
 
     /// Preview initializer with fixed content and no network.
@@ -140,10 +177,11 @@ final class HomeModel {
             (.mostPlayed, (try? database.mostPlayedAlbums()) ?? []),
             (.recentlyAdded, (try? database.recentlyAddedAlbums()) ?? []),
         ]
+        mostPlayedAll = local.first { $0.0 == .mostPlayed }?.1.map(\.summary) ?? []
         shelves = local.compactMap { kind, albums in
-            albums.isEmpty ? nil : Shelf(kind: kind, albums: albums.map(\.summary))
+            albums.isEmpty || kind == .mostPlayed ? nil : Shelf(kind: kind, albums: albums.map(\.summary))
         }
-        applyHiddenRecents()
+        arrangeHistoryShelves()
         loadDiscovery()
     }
 
@@ -156,6 +194,10 @@ final class HomeModel {
             let albums = (try? database.randomAlbums(genre: genre.genre)) ?? []
             return albums.count < 4 ? nil : GenreShelf(genre: genre.genre, albums: albums.map(\.summary))
         }
+        // A month untouched is long enough: play history is often only weeks old (a new server or
+        // account), and a six-month rule left the shelf empty. Picks lean toward the most forgotten.
+        let monthAgo = Calendar.current.date(byAdding: .day, value: -30, to: .now) ?? .now
+        rediscoverPicks = ((try? database.rediscoverAlbums(before: monthAgo)) ?? []).shuffled().map(\.summary)
         spotlights = ((try? database.spotlightArtists(limit: 3)) ?? []).map {
             Spotlight(artistID: $0.artist.id, name: $0.artist.name, albums: $0.albums.map(\.summary))
         }
@@ -190,11 +232,16 @@ final class HomeModel {
         shelves = results.compactMap { kind, result in
             if var albums = try? result.get() {
                 if let synced { albums.removeAll { !synced.contains($0.id) } }
+                // Heavy Rotation is rebuilt from the full list below; a failed fetch keeps the last one.
+                if kind == .mostPlayed {
+                    mostPlayedAll = albums
+                    return nil
+                }
                 return albums.isEmpty ? nil : Shelf(kind: kind, albums: albums)
             }
-            return previous[kind]
+            return kind == .mostPlayed ? nil : previous[kind]
         }
-        applyHiddenRecents()
+        arrangeHistoryShelves()
         if let recent = shelves.first(where: { $0.kind == .recentlyPlayed }) { onRecentlyPlayed?(recent.albums) }
         let allFailed = results.allSatisfy { (try? $0.1.get()) == nil }
         errorMessage = if !shelves.isEmpty {

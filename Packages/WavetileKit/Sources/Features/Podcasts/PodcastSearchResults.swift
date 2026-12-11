@@ -37,9 +37,10 @@ struct PodcastSearchResults: View {
                     } label: {
                         Label("Open Feed Link", glyph: .feed)
                             .labelStyle(.tintedIcon)
-                            .font(theme.typography.body)
+                            .textStyle(.body)
                     }
                     .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 }
             }
             PodcastLocalSections(results: local, part: .shows)
@@ -120,6 +121,7 @@ struct DirectoryShowRow: View {
                 )
             }
             .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
         }
     }
 }
@@ -146,6 +148,7 @@ struct PodcastLocalSections: View {
                         TrackRow(title: show.title, subtitle: show.author, leading: .artwork(.unsized(show.artworkURL, maxPixelWidth: 168)))
                     }
                     .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 }
             }
         }
@@ -154,6 +157,7 @@ struct PodcastLocalSections: View {
                 ForEach(results.episodes) { item in
                     EpisodeRow(item: item)
                         .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                 }
             }
         }

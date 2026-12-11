@@ -22,7 +22,8 @@ public struct AlbumTile: View {
     }
 
     public var body: some View {
-        // Title and artist sit tight together; the artwork keeps its 6pt gap above them.
+        // Title and artist stack on their 20pt lines; the artwork keeps two sub-units above them, so
+        // the caption block is 48pt and a grid's row gap is the gutter plus that block.
         VStack(alignment: .leading, spacing: 0) {
             ArtworkView(artwork)
                 // Shadow from a plain shape behind the art, not the clipped image itself: a known
@@ -33,13 +34,13 @@ public struct AlbumTile: View {
                         .shadow(color: .black.opacity(theme.artwork.shadowOpacity), radius: theme.artwork.shadowRadius, y: 4)
                 }
                 .downloadMarked(isDownloaded)
-                .padding(.bottom, theme.spacing.xs + theme.spacing.xxs)
+                .padding(.bottom, theme.spacing.sm)
             Text(title)
-                .font(theme.typography.itemTitle)
+                .textStyle(.itemTitle)
                 .foregroundStyle(theme.palette.textPrimary)
                 .accessibilityIdentifier("albumTile")
             Text(subtitle)
-                .font(subtitleIsMetadata ? theme.typography.itemMetadata : theme.typography.itemSubtitle)
+                .textStyle(subtitleIsMetadata ? .itemMetadata : .itemSubtitle)
                 .foregroundStyle(theme.palette.textSecondary)
                 .accessibilityIdentifier("albumTile")
         }
@@ -51,17 +52,15 @@ public struct AlbumTile: View {
     }
 }
 
-/// A short tile for a two-column grid: small artwork beside a title on a surface card, so a
-/// handful of recents fit above the fold (Home's Recently Played).
+/// Artwork alone, no labels, for a two-row grid that scrolls sideways (Home's Recently Played). The
+/// title and artist aren't drawn but VoiceOver reads them.
 public struct CompactAlbumTile: View {
     @Environment(\.theme) private var theme
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private let title: String
     private let subtitle: String
     private let artwork: ArtworkSource
     private let isDownloaded: Bool
 
-    /// `subtitle` isn't drawn (there's room for the title only) but VoiceOver reads it.
     public init(title: String, subtitle: String, artwork: ArtworkSource, isDownloaded: Bool = false) {
         self.title = title
         self.subtitle = subtitle
@@ -70,31 +69,15 @@ public struct CompactAlbumTile: View {
     }
 
     public var body: some View {
-        HStack(spacing: theme.spacing.sm) {
-            // Pinned to the top when a long title makes the card (or its row) taller.
-            ArtworkView(artwork)
-                .frame(width: theme.artwork.compactTileThumbnail)
-                // On the art, small, so the title keeps the card's width; top-right like every tile.
-                .overlay(alignment: .topTrailing) {
-                    if isDownloaded { DownloadMark(isCompact: true).padding(theme.spacing.xxs) }
-                }
-                .frame(maxHeight: .infinity, alignment: .top)
-            Text(title)
-                .font(theme.typography.itemTitle)
-                .foregroundStyle(theme.palette.textPrimary)
-                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 2)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.trailing, theme.spacing.sm)
-        // Fills the grid row, so both cards in it are the taller one's height.
-        .frame(minHeight: theme.artwork.compactTileThumbnail, maxHeight: .infinity)
-        .background(theme.palette.surface)
-        .clipShape(.rect(cornerRadius: theme.radius.small, style: .continuous))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel([title, subtitle].filter { !$0.isEmpty }.joined(separator: ", "))
-        .accessibilityValue(isDownloaded ? "Downloaded" : "")
-        .accessibilityIdentifier("albumTile")
+        ArtworkView(artwork)
+            // Small, so it stays out of the way on small art; top-right like every tile.
+            .overlay(alignment: .topTrailing) {
+                if isDownloaded { DownloadMark(isCompact: true).padding(theme.spacing.xs) }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel([title, subtitle].filter { !$0.isEmpty }.joined(separator: ", "))
+            .accessibilityValue(isDownloaded ? "Downloaded" : "")
+            .accessibilityIdentifier("albumTile")
     }
 }
 
@@ -135,7 +118,7 @@ private struct DownloadMarked: ViewModifier {
 
     func body(content: Content) -> some View {
         content.overlay(alignment: .topTrailing) {
-            if isDownloaded { DownloadMark().padding(theme.spacing.xs + theme.spacing.xxs) }
+            if isDownloaded { DownloadMark().padding(theme.spacing.sm) }
         }
     }
 }

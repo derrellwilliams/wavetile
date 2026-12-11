@@ -21,7 +21,7 @@ struct FavoritesView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: theme.spacing.lg) {
+            VStack(alignment: .leading, spacing: theme.grid.lines(1)) {
                 SegmentedFilter(selection: $kind, options: Kind.allCases.map { ($0, $0.rawValue) })
                     .padding(.horizontal, theme.spacing.screenInset)
 
@@ -35,7 +35,8 @@ struct FavoritesView: View {
                     }
                 }
             }
-            .padding(.vertical, theme.spacing.lg)
+            .padding(.top, theme.grid.headSpace)
+            .padding(.bottom, theme.grid.tailSpace)
         }
         .themedBackground()
         .navigationTitle("Favorites")
@@ -89,9 +90,9 @@ struct FavoritesView: View {
 
     private var albumGrid: some View {
         LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: theme.artwork.shelfTileWidth - 8), spacing: theme.spacing.lg)],
+            columns: theme.grid.coverColumns(theme.grid.halfCover),
             alignment: .leading,
-            spacing: theme.spacing.xl
+            spacing: theme.grid.gutter
         ) {
             ForEach(albums) { album in
                 AlbumLink(album: album.summary, context: "favorites")
@@ -106,10 +107,10 @@ struct FavoritesView: View {
                 NavigationLink(value: LibraryRoute.artist(id: artist.id, name: artist.name)) {
                     HStack(spacing: theme.spacing.md) {
                         ArtworkView(store.artwork(itemID: artist.id, tag: artist.imageTag, maxPixelWidth: 144))
-                            .frame(width: theme.artwork.rowThumbnail)
+                            .gridSpan(theme.grid.smallCover)
                             .clipShape(.circle)
                         Text(artist.name)
-                            .font(theme.typography.body)
+                            .textStyle(.body)
                             .foregroundStyle(theme.palette.textPrimary)
                         Spacer()
                     }

@@ -30,24 +30,25 @@ public struct TrackRow: View {
     }
 
     public var body: some View {
-        HStack(spacing: theme.spacing.md) {
+        // On the title's first baseline: the number and duration share it, and artwork tops meet its cap height.
+        HStack(alignment: .firstTextBaseline, spacing: theme.spacing.md) {
             leadingView
-            VStack(alignment: .leading, spacing: theme.spacing.xxs) {
+            VStack(alignment: .leading, spacing: 0) {
                 // Long titles wrap to a second line rather than being cut off.
                 Text(title)
-                    .font(theme.typography.body)
+                    .textStyle(.body)
                     .foregroundStyle(theme.palette.textPrimary)
                     .lineLimit(isAccessibilitySize ? nil : 2)
                 if let subtitle {
                     Text(subtitle)
-                        .font(theme.typography.itemSubtitle)
+                        .textStyle(.itemSubtitle)
                         .foregroundStyle(theme.palette.textSecondary)
                         .lineLimit(isAccessibilitySize ? nil : 1)
                 }
                 // At accessibility sizes the duration moves under the title instead of squeezing it.
                 if isAccessibilitySize, let duration {
                     Text(duration, format: .time(pattern: .minuteSecond))
-                        .font(theme.typography.itemMetadata)
+                        .textStyle(.itemMetadata)
                         .foregroundStyle(theme.palette.textSecondary)
                 }
             }
@@ -60,7 +61,7 @@ public struct TrackRow: View {
             }
             if !isAccessibilitySize, let duration {
                 Text(duration, format: .time(pattern: .minuteSecond))
-                    .font(theme.typography.itemMetadata)
+                    .textStyle(.itemMetadata)
                     .foregroundStyle(theme.palette.textSecondary)
             }
         }
@@ -72,6 +73,10 @@ public struct TrackRow: View {
     }
 
     private var isAccessibilitySize: Bool { dynamicTypeSize.isAccessibilitySize }
+    /// Dynamic Type's scale for the title, applied to its cap height.
+    @ScaledMetric(relativeTo: .body) private var titleScale: CGFloat = 1
+    /// From the middle of the title's caps down to its baseline.
+    private var waveBaselineOffset: CGFloat { Theme.TextStyle.body.capHeight * titleScale / 2 }
 
     @ViewBuilder private var leadingView: some View {
         switch leading {
@@ -80,19 +85,26 @@ public struct TrackRow: View {
                 if isPlaying {
                     WaveformIndicator(isAnimating: isAudioPlaying)
                         .foregroundStyle(theme.palette.accent)
+                        // The row aligns on the title's baseline, and a shape's baseline is its
+                        // bottom; this centers the wave on the title's caps instead.
+                        .alignmentGuide(.firstTextBaseline) { [waveBaselineOffset] d in
+                            d[VerticalAlignment.center] + waveBaselineOffset
+                        }
                 } else {
                     Text(number.map(String.init) ?? "")
                         .foregroundStyle(theme.palette.textSecondary)
                 }
             }
-            .font(theme.typography.itemMetadata)
+            .textStyle(.itemMetadata)
             .id(isPlaying)
             .transition(.iconSwap)
             .animation(theme.motion.snappy, value: isPlaying)
-            .frame(minWidth: 24)
+            // The number column: six sub-units.
+            .frame(minWidth: theme.spacing.lg + theme.spacing.sm)
         case let .artwork(source):
             ArtworkView(source)
-                .frame(width: theme.artwork.rowThumbnail)
+                .gridSpan(theme.grid.smallCover, square: true)
+                .capAligned(to: .body)
         }
     }
 }

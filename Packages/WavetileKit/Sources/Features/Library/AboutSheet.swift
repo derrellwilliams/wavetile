@@ -18,24 +18,24 @@ struct AboutSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: theme.spacing.xl) {
+                VStack(alignment: .leading, spacing: theme.grid.lines(1)) {
                     ForEach(sections) { section in
                         VStack(alignment: .leading, spacing: theme.spacing.sm) {
                             Text(section.title)
-                                .font(theme.typography.title)
+                                .textStyle(.title)
                                 .foregroundStyle(theme.palette.textPrimary)
                                 .accessibilityAddTraits(.isHeader)
                             Text(section.text)
                                 // A step up from page body text: this sheet is for reading.
-                                .font(theme.typography.lead)
-                                .lineSpacing(6)
+                                .textStyle(.readingLead)
+                                .readingMeasure()
                                 .foregroundStyle(theme.palette.textPrimary)
                                 .textSelection(.enabled)
                         }
                     }
                     if let footnote {
                         Text(footnote)
-                            .font(theme.typography.itemSubtitle)
+                            .textStyle(.itemSubtitle)
                             .foregroundStyle(theme.palette.textSecondary)
                     }
                 }

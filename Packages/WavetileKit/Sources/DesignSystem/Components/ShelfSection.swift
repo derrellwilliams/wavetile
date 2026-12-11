@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// A titled, horizontally scrolling shelf (Home "Recently Played", "Most Played", etc.).
-/// Snaps to tiles and keeps the system scroll margins.
+/// A titled, horizontally scrolling shelf (Home "Recently Played", "Heavy Rotation", etc.).
+/// Large covers (6 of 14 columns, 2⅓ on screen) a gutter apart; snaps to tiles and keeps the
+/// screen margins.
 public struct ShelfSection<Item: Identifiable, Tile: View, Header: View>: View {
     @Environment(\.theme) private var theme
     private let items: [Item]
@@ -16,15 +17,16 @@ public struct ShelfSection<Item: Identifiable, Tile: View, Header: View>: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: theme.spacing.md) {
+        // The title's 24pt line and this gap make two modules, so the tiles start on the grid.
+        VStack(alignment: .leading, spacing: theme.spacing.lg) {
             header
                 .padding(.horizontal, theme.spacing.screenInset)
 
             ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: theme.spacing.lg) {
+                LazyHStack(alignment: .top, spacing: theme.grid.gutter) {
                     ForEach(items) { item in
                         tile(item)
-                            .frame(width: theme.artwork.shelfTileWidth)
+                            .gridSpan(theme.grid.largeCover)
                     }
                 }
                 .scrollTargetLayout()
@@ -54,7 +56,7 @@ public struct ShelfTitle: View {
 
     public var body: some View {
         Text(title)
-            .font(theme.typography.sectionHeader)
+            .textStyle(.sectionHeader)
             .foregroundStyle(theme.palette.textPrimary)
             .accessibilityAddTraits(.isHeader)
     }

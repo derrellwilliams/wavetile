@@ -1,6 +1,7 @@
 import DesignSystem
 import GRDB
 import Library
+import Playback
 import Podcasts
 import SwiftUI
 import UIKit
@@ -74,6 +75,7 @@ struct MainTabView: View {
         .task { await signedIn.podcasts.run() }
         .task { await applyPodcastDebugFlags() }
         .reviewPrompt(app.reviewPrompt)
+        .debugGridOverlay()
         // On launch and return, refresh stale content (>1h) and recheck edit permissions.
         .task(id: scenePhase == .active) {
             guard scenePhase == .active else { return }
@@ -293,14 +295,65 @@ extension MainTabView {
     }
 }
 
-/// Profile button at top left, a tinted circle like every other bar button.
-struct ProfileButton: View {
-    @Environment(\.openProfile) private var openProfile
+/// The wave in Home's bar. It ripples gently while something plays, follows a pull to refresh
+/// and ripples briskly while the refresh runs. With something queued a tap opens Now Playing;
+/// otherwise it runs `onTap` (scroll to the top).
+private struct BarWave: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.isAudioPlaying) private var isPlaying
+    @Environment(\.openNowPlaying) private var openNowPlaying
+    @Environment(AudioPlayer.self) private var player: AudioPlayer?
+    let pulse: RefreshPulse?
+    let height: CGFloat
+    let onTap: (() -> Void)?
+
+    /// Playing: slow and shallow, so it sits quietly in the bar. Refreshing: quick and deep.
+    private static let playing = (strength: 0.2, period: 2.4)
+    private static let refreshing = (strength: 0.45, period: 0.8)
+
+    private var isRefreshing: Bool { pulse?.isRefreshing ?? false }
+    private var hasQueue: Bool { player?.hasQueue ?? false }
 
     var body: some View {
-        Button(action: openProfile) { TintedBarIcon(glyph: .user) }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Profile and Settings")
+        let ripple = isRefreshing ? Self.refreshing : Self.playing
+        Button {
+            if hasQueue { openNowPlaying() } else { onTap?() }
+        } label: {
+            WaveMark(
+                isAnimating: isRefreshing || isPlaying,
+                width: theme.artwork.barWave,
+                strength: ripple.strength,
+                period: ripple.period,
+                scrub: Double(pulse?.progress ?? 0)
+            )
+            .frame(height: height)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Wavetile")
+        .accessibilityHint(hasQueue ? "Opens Now Playing" : "Scrolls to the top")
+    }
+}
+
+/// Profile button at top left, a tinted circle like every other bar button. With a profile
+/// picture on the server, the picture replaces the icon.
+struct ProfileButton: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.openProfile) private var openProfile
+    @Environment(LibraryStore.self) private var library: LibraryStore?
+
+    var body: some View {
+        Button(action: openProfile) {
+            if library?.avatarURL != nil {
+                AvatarPicture(size: theme.artwork.barAvatar, glyphSize: theme.artwork.airPlayIcon)
+                    .frame(width: TintedBar.size, height: TintedBar.size)
+                    .contentShape(.circle)
+            } else {
+                TintedBarIcon(glyph: .user)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Profile and Settings")
     }
 }
 
@@ -353,6 +406,7 @@ enum TintedBar {
 
 /// Sizes an item `width` wide and gives it its glass (or, on iOS 26, its tinted fill).
 private struct BarButtonShape<S: Shape>: ViewModifier {
+    @Environment(\.barIconsFlat) private var flat
     let shape: S
     let width: CGFloat
     var isOn = true
@@ -362,7 +416,9 @@ private struct BarButtonShape<S: Shape>: ViewModifier {
             let sized = content
                 .frame(width: width, height: TintedBar.size)
                 .contentShape(shape)
-            if TintedBar.drawsGlass {
+            if flat {
+                sized
+            } else if TintedBar.drawsGlass {
                 sized.glassEffect(.regular.interactive(), in: shape)
             } else {
                 sized.background { TintedBarFill(shape: shape) }
@@ -752,6 +808,8 @@ extension EnvironmentValues {
     @Entry var openNowPlaying: () -> Void = {}
     /// A `TintedBarIcon` inside a shared tinted capsule draws no circle of its own.
     @Entry var barIconInGroup = false
+    /// Bar icons drawn flat on the page background, with no glass or tinted fill (Home's bar).
+    @Entry var barIconsFlat = false
 }
 
 extension View {
@@ -768,8 +826,9 @@ extension View {
     /// Chrome for a tab's root screen, applied to the content *inside* its `NavigationStack`:
     /// the profile button at top left (opens the drawer), and root reporting so the drawer's
     /// edge swipe only works at the root, never fighting the system back gesture.
-    /// `showsWave` centers the wave in the bar (Home only); `onWaveTap` makes it a button. `trailing` adds screen buttons next
-    /// to AirPlay; give them `TintedBarIcon` labels.
+    /// `showsWave` centers the wave in the bar (Home only), leaving just the profile button beside
+    /// it; `onWaveTap` runs when nothing is queued. `trailing` adds screen buttons next to AirPlay;
+    /// give them `TintedBarIcon` labels.
     func tabRootChrome(showsWave: Bool = false, onWaveTap: (() -> Void)? = nil) -> some View {
         modifier(TabRootChrome(showsWave: showsWave, onWaveTap: onWaveTap, trailing: EmptyView()))
     }
@@ -782,6 +841,7 @@ extension View {
 private struct TabRootChrome<Trailing: View>: ViewModifier {
     @Environment(\.theme) private var theme
     @Environment(\.tabRootReporter) private var reporter
+    @Environment(\.refreshPulse) private var pulse
     let showsWave: Bool
     let onWaveTap: (() -> Void)?
     let trailing: Trailing
@@ -794,31 +854,23 @@ private struct TabRootChrome<Trailing: View>: ViewModifier {
                 // Bar buttons (see `TintedBarIcon`).
                 ToolbarItem(placement: .topBarLeading) {
                     ProfileButton()
+                        .environment(\.barIconsFlat, showsWave)
                 }
                 .sharedBackgroundVisibility(TintedBar.glass)
                 // The wave, centered in Home's bar.
                 if showsWave {
                     ToolbarItem(placement: .principal) {
-                        if let onWaveTap {
-                            Button(action: onWaveTap) {
-                                WaveMark(width: 104)
-                                    .frame(height: Self.itemSize)
-                                    .contentShape(.rect)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Wavetile")
-                            .accessibilityHint("Scrolls to the top")
-                        } else {
-                            WaveMark(width: 104)
-                                .accessibilityElement()
-                                .accessibilityLabel("Wavetile")
-                        }
+                        // Passed in: read here, the pulse comes from the screen's environment.
+                        BarWave(pulse: pulse, height: Self.itemSize, onTap: onWaveTap)
                     }
                 }
-                // AirPlay and the screen's buttons share one capsule; alone, it's a circle.
-                TintedBarGroup {
-                    AirPlayButton(tapSize: Self.itemSize)
-                    trailing
+                // AirPlay and the screen's buttons share one capsule; alone, it's a circle. Home
+                // has none: its bar is just the profile and the wave.
+                if !showsWave {
+                    TintedBarGroup {
+                        AirPlayButton(tapSize: Self.itemSize)
+                        trailing
+                    }
                 }
             }
             // Styles the root's back item before anything is pushed from it.
@@ -856,6 +908,8 @@ enum DebugFlags {
     static let openSection = UserDefaults.standard.string(forKey: "openSection").flatMap(LibrarySection.init)
     /// `-askForReview` skips `ReviewPrompt`'s waits: the next finished song asks for a rating.
     static let askForReview = ProcessInfo.processInfo.arguments.contains("-askForReview")
+    /// `-gridOverlay` draws the layout grid (14 columns, 20pt module lines) over the app and Now Playing.
+    static let gridOverlay = ProcessInfo.processInfo.arguments.contains("-gridOverlay")
     #else
     static let freshHome = false
     static let openSettings = false
@@ -872,7 +926,16 @@ enum DebugFlags {
     static let openArtist = false
     static let openSection: LibrarySection? = nil
     static let askForReview = false
+    static let gridOverlay = false
     #endif
+}
+
+extension View {
+    /// Draws `GridOverlay` on top with the `-gridOverlay` debug flag. Sheets cover the app's overlay,
+    /// so a full-screen sheet (Now Playing) applies this itself.
+    func debugGridOverlay() -> some View {
+        overlay { if DebugFlags.gridOverlay { GridOverlay() } }
+    }
 }
 
 /// See `View.onTabReselect`.

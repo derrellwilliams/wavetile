@@ -137,6 +137,20 @@ public actor LibrarySync {
             try await items(of: .audio, start: start, limit: limit, fields: [.dateCreated, .sortName])
         } write: { db, items in
             try TrackRecord.upsertChanged(items.compactMap { TrackRecord(item: $0, generation: generation) }, in: db)
+            // Each track's artists by ID, rewritten only when they changed (as album genres are).
+            var artists: [String: Set<String>] = [:]
+            for item in items {
+                guard let id = item.id else { continue }
+                artists[id] = Set((item.artistItems ?? []).compactMap { ServerText.nonBlank($0.id) })
+            }
+            var stored: [String: Set<String>] = [:]
+            for row in try TrackArtistRecord.filter(Array(artists.keys).contains(Column("trackID"))).fetchAll(db) {
+                stored[row.trackID, default: []].insert(row.artistID)
+            }
+            for (id, ids) in artists where stored[id, default: []] != ids {
+                try TrackArtistRecord.filter(Column("trackID") == id).deleteAll(db)
+                for artistID in ids { try TrackArtistRecord(trackID: id, artistID: artistID).insert(db) }
+            }
         }
     }
 
@@ -152,7 +166,7 @@ public actor LibrarySync {
             params.isRecursive = true
             params.includeItemTypes = [.playlist]
             params.mediaTypes = [.audio]
-            params.fields = [.childCount, .sortName]
+            params.fields = [.childCount, .sortName, .dateCreated]
             params.sortBy = [.sortName]
             let page = try await client.send(Paths.getItems(parameters: params)).value
             guard let items = page.items, let reported = page.totalRecordCount else { throw URLError(.badServerResponse) }
@@ -184,7 +198,8 @@ public actor LibrarySync {
                 imageTag: playlist.imageTags?["Primary"],
                 trackCount: entries.count,
                 durationMs: entries.compactMap { ServerDuration.milliseconds(ticks: $0.runTimeTicks) }.reduce(0, +),
-                generation: generation
+                generation: generation,
+                dateCreated: playlist.dateCreated
             )], in: db)
             let request = PlaylistEntryRecord.filter(Column("playlistID") == id)
             guard try request.order(Column("position")).fetchAll(db) != rows else { return }
@@ -200,7 +215,7 @@ public actor LibrarySync {
             params.userID = session.userID
             params.isRecursive = true
             params.includeItemTypes = [.boxSet]
-            params.fields = [.childCount, .sortName]
+            params.fields = [.childCount, .sortName, .dateCreated]
             params.sortBy = [.sortName]
             params.startIndex = start
             params.limit = limit
@@ -244,7 +259,8 @@ public actor LibrarySync {
         try await database.pool.write { db in
             try CollectionRecord.upsertChanged([CollectionRecord(
                 id: id, name: name, sortName: SortKey.make(collection.sortName ?? name),
-                imageTag: collection.imageTags?["Primary"], albumCount: albums.count, generation: generation
+                imageTag: collection.imageTags?["Primary"], albumCount: albums.count, generation: generation,
+                dateCreated: collection.dateCreated
             )], in: db)
             let request = CollectionAlbumRecord.filter(Column("collectionID") == id)
             guard try request.order(Column("position")).fetchAll(db) != rows else { return }

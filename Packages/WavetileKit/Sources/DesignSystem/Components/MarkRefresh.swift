@@ -15,6 +15,19 @@ public extension View {
     }
 }
 
+/// How far a `markRefreshable` screen is pulled and whether it's refreshing, for views that move
+/// with the pull (Home's wave). The screen's content finds it in the environment.
+@MainActor @Observable public final class RefreshPulse {
+    /// The pull as a fraction of the distance that starts a refresh; past 1 when pulled further.
+    public fileprivate(set) var progress: CGFloat = 0
+    public fileprivate(set) var isRefreshing = false
+}
+
+public extension EnvironmentValues {
+    /// The pull to refresh of the screen this view is on, if it has one.
+    @Entry var refreshPulse: RefreshPulse? = nil
+}
+
 private struct MarkRefreshModifier: ViewModifier {
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -22,6 +35,7 @@ private struct MarkRefreshModifier: ViewModifier {
     let action: @Sendable () async -> Void
 
     @State private var pull: CGFloat = 0
+    @State private var pulse = RefreshPulse()
     @State private var refreshStart: Date?
     @State private var startTurn: Double = 0
     /// Where the mark stopped when the refresh finished; held while it fades so it doesn't jump
@@ -38,6 +52,8 @@ private struct MarkRefreshModifier: ViewModifier {
     @State private var overlayTop: CGFloat = 0
 
     private static let size: CGFloat = 28
+    /// About how far the system's refresh control is pulled before it starts a refresh.
+    private static let threshold: CGFloat = 100
     /// Pull distance for one quarter turn while scrubbing (about three turns by the threshold).
     private static let pullPerTurn: CGFloat = 35
     /// Faster than the loading mark's cadence, so a refresh reads as busy.
@@ -56,6 +72,7 @@ private struct MarkRefreshModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .environment(\.refreshPulse, pulse)
             .onScrollGeometryChange(for: PullGeometry.self) { geometry in
                 PullGeometry(offset: geometry.contentOffset.y, inset: geometry.contentInsets.top)
             } action: { _, position in
@@ -63,13 +80,17 @@ private struct MarkRefreshModifier: ViewModifier {
                 if idle, position.isAtRest || restingInset == nil { restingInset = position.inset }
                 pull = max(0, -(position.offset + (restingInset ?? position.inset)))
                 if pull == 0 { endTurn = nil }
+                let progress = pull / Self.threshold
+                if pulse.progress != progress { pulse.progress = progress }
             }
             .refreshable {
                 endTurn = nil
                 startTurn = scrubTurn
                 let start = Date.now
                 refreshStart = start
+                pulse.isRefreshing = true
                 await action()
+                pulse.isRefreshing = false
                 endTurn = reduceMotion ? 0 : startTurn + turn(since: start, at: .now)
                 refreshStart = nil
             }

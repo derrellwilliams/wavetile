@@ -18,18 +18,19 @@ struct ArtistsView: View {
                         NavigationLink(value: LibraryRoute.artist(id: artist.id, name: artist.name)) {
                             HStack(spacing: theme.spacing.md) {
                                 ArtworkView(store.artwork(itemID: artist.id, tag: artist.imageTag, maxPixelWidth: 144))
-                                    .frame(width: theme.artwork.rowThumbnail)
+                                    .gridSpan(theme.grid.smallCover)
                                     .clipShape(.circle)
                                 Text(artist.name)
-                                    .font(theme.typography.body)
+                                    .textStyle(.body)
                                     .foregroundStyle(theme.palette.textPrimary)
                             }
                         }
                         .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                     }
                 } header: {
                     Text(section.letter)
-                        .font(theme.typography.caption)
+                        .textStyle(.caption)
                 }
                 .sectionIndexLabel(section.letter)
             }

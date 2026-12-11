@@ -30,6 +30,15 @@ struct FeedParserTests {
         #expect(feed.episodes.map(\.guid) == ["a"])
     }
 
+    /// Many feeds escape titles twice (`&amp;amp;`), which the XML parser undoes only once.
+    @Test func doublyEscapedTitlesAreDecoded() throws {
+        let xml = "<rss xmlns:itunes=\"http://www.itunes.com/dtds/podcast-1.0.dtd\"><channel><title>Jessica &amp;amp; Timothy</title><itunes:author>A &amp;amp; B</itunes:author>\(String(format: episodeXML, "a", "Q &amp;amp; A &amp;#8217;s", "a"))</channel></rss>"
+        let feed = try FeedParser.parse(Data(xml.utf8))
+        #expect(feed.title == "Jessica & Timothy")
+        #expect(feed.author == "A & B")
+        #expect(feed.episodes.first?.title == "Q & A ’s")
+    }
+
     @Test func aFeedCutOffBeforeItsTitleIsIncomplete() throws {
         let feed = try FeedParser.parse(Data("<rss><channel><item><guid>a</guid>".utf8))
         #expect(!feed.isComplete)

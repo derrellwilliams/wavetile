@@ -159,7 +159,7 @@ struct DownloadStatusSheet: View {
                 Section {
                     Text(message)
                     Text("\(done) of \(tracks.count) songs downloaded")
-                        .font(theme.typography.itemMetadata)
+                        .textStyle(.itemMetadata)
                     if done < tracks.count {
                         Text("Jellyfin may convert audio to match your download quality or a supported format. Conversion can take longer; the server has not confirmed whether these songs need conversion.")
                         Text("Pausing keeps completed songs. An unfinished song restarts when resumed. Shared songs are paused in other downloads too.")
@@ -186,7 +186,7 @@ struct DownloadStatusSheet: View {
                     Button(finished ? "Remove Download" : "Cancel and Remove Download", role: .destructive) { confirmCancel = true }
                 }
             }
-            .font(theme.typography.itemTitle)
+            .textStyle(.itemTitle)
             .navigationTitle("Download Status")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }

@@ -48,6 +48,7 @@ struct NowPlayingView: View {
         .ignoresSafeArea(.container, edges: .top)
         .presentationDetents(contentHeight > 0 ? [.height(contentHeight)] : [.large])
         .background(theme.palette.background.ignoresSafeArea())
+        .debugGridOverlay()
         .sheet(isPresented: $showQueue) {
             QueueView()
                 .presentationDetents([.medium, .large])
@@ -105,15 +106,15 @@ struct NowPlayingView: View {
         VStack(alignment: .leading, spacing: 0) {
             artwork
                 .overlay(alignment: .topLeading) { closeButton }
-            VStack(alignment: .leading, spacing: theme.spacing.xl) {
+            VStack(alignment: .leading, spacing: theme.grid.lines(1)) {
                 info
                 Scrubber(chapterStarts: chapters.map(\.start))
                 transport
             }
-            .padding(.vertical, theme.spacing.xl)
+            .padding(.vertical, theme.grid.lines(1))
             .padding(.horizontal, theme.spacing.screenInset)
             secondaryControls
-                .padding(.horizontal, theme.spacing.xl)
+                .padding(.horizontal, theme.spacing.lg)
                 .background(theme.palette.tint, in: .capsule)
                 .padding(.horizontal, theme.spacing.screenInset)
         }
@@ -144,10 +145,11 @@ struct NowPlayingView: View {
 
     private var info: some View {
         HStack(alignment: .bottom, spacing: theme.spacing.md) {
-            VStack(alignment: .leading, spacing: theme.spacing.xs) {
+            // Title (28) + 8 + subtitle (24): three modules.
+            VStack(alignment: .leading, spacing: theme.spacing.sm) {
                 // An episode's title opens its page and the show name opens the show.
                 linked(Text(player.current?.title ?? ""), to: .episode)
-                    .font(theme.typography.title)
+                    .textStyle(.title)
                     .foregroundStyle(theme.palette.textPrimary)
                     .accessibilityIdentifier("nowPlayingTitle")
                 // An error takes the subtitle's line rather than adding one, and episodes always
@@ -175,7 +177,7 @@ struct NowPlayingView: View {
                             }
                     }
                 }
-                .font(theme.typography.lead)
+                .textStyle(.lead)
                 .foregroundStyle(theme.palette.textSecondary)
                 if isEpisode {
                     CurrentChapterLabel(chapters: chapters) { showChapters = true }
@@ -187,9 +189,9 @@ struct NowPlayingView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if let track = player.current {
                 if track.isEpisode {
-                    SaveEpisodeButton(episodeID: track.trackID, size: 28)
+                    SaveEpisodeButton(episodeID: track.trackID, size: theme.artwork.playerIcon)
                 } else {
-                    FavoriteButton(itemID: track.trackID, size: 28)
+                    FavoriteButton(itemID: track.trackID, size: theme.artwork.playerIcon)
                 }
             }
         }
@@ -255,7 +257,7 @@ struct NowPlayingView: View {
             if isEpisode {
                 SkipButton(seconds: player.skipBackInterval, forward: false) { player.skip(by: -player.skipBackInterval) }
             } else {
-                GlyphButton("Previous", glyph: .previous, size: 34) { player.previous() }
+                GlyphButton("Previous", glyph: .previous, size: theme.artwork.transportIcon) { player.previous() }
             }
             Spacer()
             // The main control: a tinted circle like the other tinted buttons, its icon at a normal
@@ -266,29 +268,29 @@ struct NowPlayingView: View {
             } label: {
                 (player.isPlaying ? Glyph.pause : Glyph.play).image
                     .resizable()
-                    .frame(width: 28, height: 28)
+                    .frame(width: theme.artwork.playerIcon, height: theme.artwork.playerIcon)
                     .id(player.isPlaying)
                     .transition(.iconSwap)
                     .foregroundStyle(theme.palette.accent)
-                    .frame(width: 64, height: 64)
+                    .frame(width: theme.artwork.playButton, height: theme.artwork.playButton)
                     .background(theme.palette.tint, in: .circle)
             }
             .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
             .animation(theme.motion.snappy, value: player.isPlaying)
             .overlay(alignment: .bottom) {
-                if player.isBuffering { ProgressView().offset(y: 28) }
+                if player.isBuffering { ProgressView().offset(y: theme.artwork.playerIcon) }
             }
             Spacer()
             if isEpisode {
                 SkipButton(seconds: player.skipForwardInterval, forward: true) { player.skip(by: player.skipForwardInterval) }
             } else {
-                GlyphButton("Next", glyph: .next, size: 34) { player.next() }
+                GlyphButton("Next", glyph: .next, size: theme.artwork.transportIcon) { player.next() }
             }
         }
         .buttonStyle(.pressable)
         .foregroundStyle(theme.palette.accent)
-        // The 34pt icons sit centered in 44pt tap areas; pull them out so their edges meet the margins.
-        .padding(.horizontal, isEpisode ? 0 : -5)
+        // The icons sit centered in tap areas; pull them out so their edges meet the margins.
+        .padding(.horizontal, isEpisode ? 0 : -(theme.grid.minTapTarget - theme.artwork.transportIcon) / 2)
         // On the tap only: isPlaying also flips for interruptions and AirPods/Lock Screen commands.
         .sensoryFeedback(.impact(weight: .medium), trigger: playPausePresses)
     }
@@ -297,7 +299,7 @@ struct NowPlayingView: View {
     private var queueButton: some View {
         Button("Queue", glyph: .queue) { showQueue = true }
             .foregroundStyle(theme.palette.accent)
-            .frame(minWidth: 44, minHeight: 44)
+            .frame(minWidth: theme.grid.minTapTarget, minHeight: theme.grid.minTapTarget)
     }
 
     @ViewBuilder private var secondaryControls: some View {
@@ -314,10 +316,10 @@ struct NowPlayingView: View {
                 }
             } label: {
                 Text("\(Double(player.podcastRate).formatted())×")
-                    .font(theme.typography.playbackSpeed)
+                    .textStyle(.playbackSpeed)
                     .foregroundStyle(theme.palette.accent)
                     .padding(.horizontal, theme.spacing.sm)
-                    .frame(minWidth: 44, minHeight: 44)
+                    .frame(minWidth: theme.grid.minTapTarget, minHeight: theme.grid.minTapTarget)
                     .controlOn(player.podcastRate != 1)
             }
             .accessibilityLabel("Playback Speed")
@@ -330,7 +332,7 @@ struct NowPlayingView: View {
             if !chapters.isEmpty {
                 Spacer()
                 Button("Chapters", glyph: .chapters) { showChapters = true }
-                    .frame(minWidth: 44, minHeight: 44)
+                    .frame(minWidth: theme.grid.minTapTarget, minHeight: theme.grid.minTapTarget)
             }
             Spacer()
             queueButton
@@ -338,14 +340,14 @@ struct NowPlayingView: View {
         .labelStyle(.iconOnly)
         .buttonStyle(.plain)
         .foregroundStyle(theme.palette.accent)
-        .frame(height: 44)
+        .frame(height: theme.grid.minTapTarget)
         .sensoryFeedback(.selection, trigger: player.podcastRate)
     }
 
     private var musicControls: some View {
         HStack {
             Button("Shuffle", glyph: .shuffle) { player.toggleShuffle() }
-                .frame(minWidth: 44, minHeight: 44)
+                .frame(minWidth: theme.grid.minTapTarget, minHeight: theme.grid.minTapTarget)
                 .controlOn(player.queue.isShuffled)
                 .accessibilityValue(player.queue.isShuffled ? "On" : "Off")
             Spacer()
@@ -354,7 +356,7 @@ struct NowPlayingView: View {
             AirPlayButton()
             Spacer()
             Button("Repeat", glyph: player.queue.repeatMode == .one ? .repeatOne : .repeat) { player.cycleRepeat() }
-                .frame(minWidth: 44, minHeight: 44)
+                .frame(minWidth: theme.grid.minTapTarget, minHeight: theme.grid.minTapTarget)
                 .controlOn(player.queue.repeatMode != .off)
                 .accessibilityValue(player.queue.repeatMode.rawValue)
             Spacer()
@@ -363,7 +365,7 @@ struct NowPlayingView: View {
         .labelStyle(.iconOnly)
         .buttonStyle(.plain)
         .foregroundStyle(theme.palette.accent)
-        .frame(height: 44)
+        .frame(height: theme.grid.minTapTarget)
         .sensoryFeedback(.selection, trigger: player.queue.repeatMode)
         .sensoryFeedback(.selection, trigger: player.queue.isShuffled)
     }
@@ -383,14 +385,15 @@ struct Scrubber: View {
     var body: some View {
         let duration = max(player.duration, 1)
         let progress = dragProgress ?? min(player.currentTime / duration, 1)
-        VStack(spacing: theme.spacing.xs) {
+        // Track (24) + time line (16): two modules.
+        VStack(spacing: 0) {
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
                     Capsule().fill(theme.palette.textPrimary.opacity(0.18))
                     Capsule().fill(dragProgress == nil ? theme.palette.textPrimary : theme.palette.accent)
                         .frame(width: proxy.size.width * progress)
                 }
-                .frame(height: dragProgress == nil ? 6 : 10)
+                .frame(height: dragProgress == nil ? theme.artwork.scrubberHeight : theme.artwork.scrubberActiveHeight)
                 .mask { ChapterGaps(starts: chapterStarts, duration: player.duration, width: proxy.size.width) }
                 .frame(maxHeight: .infinity)
                 .contentShape(.rect)
@@ -412,14 +415,14 @@ struct Scrubber: View {
                 // A tick each time the drag crosses into another chapter.
                 .sensoryFeedback(.selection, trigger: scrubbedChapter) { old, new in old != nil && new != nil }
             }
-            .frame(height: 24)
+            .frame(height: theme.artwork.scrubberTrack)
 
             HStack {
                 Text(Duration.seconds(progress * duration), format: .time(pattern: .minuteSecond))
                 Spacer()
                 Text("-" + Duration.seconds(max(duration - progress * duration, 0)).formatted(.time(pattern: .minuteSecond)))
             }
-            .font(theme.typography.mono(.caption))
+            .textStyle(.monoCaption)
             .foregroundStyle(theme.palette.textSecondary)
         }
         .accessibilityElement()
@@ -490,12 +493,12 @@ struct SkipButton: View {
             ZStack {
                 (forward ? Glyph.skipForward : Glyph.skipBack).image
                     .resizable()
-                    .frame(width: 40, height: 40)
+                    .frame(width: theme.artwork.skipIcon, height: theme.artwork.skipIcon)
                 Text("\(Int(seconds))")
                     .font(BrandFont.font(fixedSize: Theme.Typography.scale.caption, family: BrandFont.monoFamily))
-                    .offset(y: 1)
+                    .offset(y: 1) // grid-lint: allow (optical centering inside the glyph)
             }
-            .frame(width: 60, height: 60)
+            .frame(width: theme.artwork.playButton, height: theme.artwork.playButton)
             .contentShape(.rect)
         }
         .buttonStyle(.pressable)
@@ -520,17 +523,17 @@ struct SleepTimerMenu: View {
                 Button("Turn Off Timer", role: .destructive) { player.setSleepTimer(nil) }
             }
         } label: {
-            HStack(spacing: theme.spacing.xxs) {
+            HStack(spacing: theme.spacing.xs) {
                 Glyph.sleepTimer.image
                 if case let .at(date) = player.sleepTimer {
                     Text(timerInterval: Date.now ... max(date, .now), countsDown: true)
-                        .font(theme.typography.mono(.caption))
-                        .frame(maxWidth: 48)
+                        .textStyle(.monoCaption)
+                        .frame(maxWidth: 48) // grid-lint: allow (room for m:ss)
                 }
             }
             .padding(.horizontal, isCountingDown ? theme.spacing.sm : 0)
             .foregroundStyle(theme.palette.accent)
-            .frame(minWidth: 44, minHeight: 44)
+            .frame(minWidth: theme.grid.minTapTarget, minHeight: theme.grid.minTapTarget)
             .controlOn(player.sleepTimer != nil)
         }
         .accessibilityLabel("Sleep Timer")
@@ -623,7 +626,7 @@ private struct CurrentChapterLabel: View {
         // A space keeps the line's height before chapters load or the first one starts.
         Button(action: showAll) {
             Text(chapter?.title ?? " ")
-                .font(theme.typography.caption)
+                .textStyle(.caption)
                 .foregroundStyle(theme.palette.textSecondary)
                 .contentTransition(.opacity)
                 .animation(theme.motion.smooth, value: chapter)
@@ -653,6 +656,7 @@ struct ChaptersSheet: View {
                     dismiss()
                 }
                 .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
@@ -679,17 +683,17 @@ struct ChapterRow: View {
         Button(action: action) {
             HStack(alignment: .firstTextBaseline, spacing: theme.spacing.md) {
                 Text(Duration.seconds(chapter.start), format: .time(pattern: chapter.start >= 3600 ? .hourMinuteSecond : .minuteSecond))
-                    .font(theme.typography.mono(.caption))
+                    .textStyle(.monoCaption)
                     .foregroundStyle(theme.palette.textSecondary)
-                    .frame(minWidth: 52, alignment: .leading)
+                    .frame(minWidth: 52, alignment: .leading) // grid-lint: allow (room for h:mm:ss)
                 Text(chapter.title)
-                    .font(theme.typography.body)
+                    .textStyle(.body)
                     .foregroundStyle(isCurrent ? theme.palette.accent : theme.palette.textPrimary)
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
             }
             .padding(.vertical, verticalPadding)
-            .frame(minHeight: 44)
+            .frame(minHeight: theme.grid.minTapTarget)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -711,7 +715,7 @@ private struct ChapterGaps: View {
             context.blendMode = .clear
             for start in starts where start > 0 && start < duration {
                 let x = width * start / duration
-                context.fill(Path(CGRect(x: x - 1, y: 0, width: 2, height: size.height)), with: .color(.black))
+                context.fill(Path(CGRect(x: x - 1, y: 0, width: 2, height: size.height)), with: .color(.black)) // grid-lint: allow (2pt chapter gap)
             }
         }
     }

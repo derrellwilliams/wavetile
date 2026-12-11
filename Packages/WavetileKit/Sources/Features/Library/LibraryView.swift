@@ -29,22 +29,21 @@ struct LibraryView: View {
                             LinkRow(title: section.title, glyph: section.glyph)
                         }
                         .buttonStyle(.plain)
-                        LinkRowDivider()
                     }
 
                     LibrarySyncStatus()
 
                     if !recentlyAdded.isEmpty {
                         Text("Recently Added")
-                            .font(theme.typography.sectionHeader)
+                            .textStyle(.sectionHeader)
                             .foregroundStyle(theme.palette.textPrimary)
-                            .padding(.top, theme.spacing.xl)
-                            .padding(.bottom, theme.spacing.md)
+                            .padding(.top, theme.grid.sectionSpace)
+                            .padding(.bottom, theme.spacing.lg)
                             .accessibilityAddTraits(.isHeader)
                         LazyVGrid(
-                            columns: [GridItem(.adaptive(minimum: theme.artwork.shelfTileWidth - 8), spacing: theme.spacing.lg)],
+                            columns: theme.grid.coverColumns(theme.grid.halfCover),
                             alignment: .leading,
-                            spacing: theme.spacing.xl
+                            spacing: theme.grid.gutter
                         ) {
                             ForEach(recentlyAdded) { album in
                                 AlbumLink(album: album.summary, context: "library-recent")
@@ -53,7 +52,7 @@ struct LibraryView: View {
                     }
                 }
                 .padding(.horizontal, theme.spacing.screenInset)
-                .padding(.bottom, theme.spacing.xxl)
+                .padding(.bottom, theme.grid.tailSpace)
                 // The sync line fading in or out moves Recently Added smoothly, not in a jump.
                 // Keyed on isSyncing (flips twice a sync), not the progress count, which changes
                 // every page and would redraw this whole tab.
@@ -98,13 +97,13 @@ private struct LibrarySyncStatus: View {
                 ProgressView().controlSize(.small)
                 Text(status)
             }
-            .font(theme.typography.caption)
+            .textStyle(.caption)
             .foregroundStyle(theme.palette.textSecondary)
             .padding(.top, theme.spacing.sm)
             .transition(.opacity)
         } else if let error = store.syncError {
             Label(error, glyph: .warning)
-                .font(theme.typography.caption)
+                .textStyle(.caption)
                 .foregroundStyle(theme.palette.textSecondary)
                 .padding(.top, theme.spacing.sm)
                 .transition(.opacity)

@@ -123,12 +123,13 @@ struct SearchView: View {
     /// sitting a little above its middle as theirs do.
     private var title: some View {
         Text("Search")
-            .font(theme.typography.largeTitle)
+            .textStyle(.largeTitle)
             .tracking(theme.typography.displayTracking)
             .foregroundStyle(theme.palette.textPrimary)
             .accessibilityAddTraits(.isHeader)
-            .frame(maxWidth: .infinity, minHeight: 65, alignment: .leading)
-            .padding(.bottom, 10)
+            // The system's large-title row, not the grid: it has to match the other tabs' UIKit titles.
+            .frame(maxWidth: .infinity, minHeight: 65, alignment: .leading) // grid-lint: allow
+            .padding(.bottom, 10) // grid-lint: allow
             .padding(.horizontal, theme.spacing.screenInset)
     }
 
@@ -173,7 +174,7 @@ struct SearchView: View {
                 ForEach(recents.queries, id: \.self) { query in
                     Label(query, glyph: .history)
                         .labelStyle(.tintedIcon)
-                        .font(theme.typography.body)
+                        .textStyle(.body)
                         .searchCompletion(query)
                         .swipeActions {
                             Button("Remove", glyph: .trash, role: .destructive) { recents.remove(query) }
@@ -184,7 +185,7 @@ struct SearchView: View {
                     Text("Recent Searches")
                     Spacer()
                     Button("Clear") { withAnimation(theme.motion.smooth) { recents.clear() } }
-                        .font(theme.typography.body)
+                        .textStyle(.body)
                         .foregroundStyle(theme.palette.accent)
                 }
             }
@@ -205,12 +206,13 @@ struct SearchView: View {
                         NavigationLink(value: LibraryRoute.artist(id: artist.id, name: artist.name)) {
                             HStack(spacing: theme.spacing.md) {
                                 ArtworkView(store.artwork(itemID: artist.id, tag: artist.imageTag, maxPixelWidth: 144))
-                                    .frame(width: theme.artwork.rowThumbnail)
+                                    .gridSpan(theme.grid.smallCover, square: true)
                                     .clipShape(.circle)
-                                Text(artist.name).font(theme.typography.body)
+                                Text(artist.name).textStyle(.body)
                             }
                         }
                         .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                     }
                 }
             }
@@ -225,6 +227,7 @@ struct SearchView: View {
                             )
                         }
                         .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                     }
                 }
             }
@@ -248,6 +251,7 @@ struct SearchView: View {
                             )
                         }
                         .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                     }
                 }
             }

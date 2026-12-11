@@ -1,43 +1,59 @@
 import SwiftUI
 import UIKit
 
-/// Generated cover art for playlists and collections: a few modernist shapes in the brand's tan
-/// and near-black, lit by one light and stippled like an engraving, with registration marks and a mono
-/// code. The seed (item ID + shuffle count) decides everything, so a cover is the same on every
-/// launch and device until it's shuffled. Ported from `scratch/cover-lab.html`, which is the
-/// place to experiment before changing anything here.
+/// Generated cover art for playlists and collections, after Müller-Brockmann's grid systems and
+/// Agnes Martin's graphite grids: pencil lines, washes and quiet fields on a 60-unit square, one
+/// grid per cover. Margins and gutters are whole units, fields span whole columns and rows, and
+/// the tail is deeper than the head and holds a mono caption (the list's name and the date it
+/// was made). Wavetile's near-black and tan in dark mode, Vellum (pale paper, graphite) in light.
 ///
-/// Any change to the palettes, layouts or their order changes existing covers. `version` is part
-/// of every seed; bump it when that's intended, so it's a deliberate one-time reshuffle.
+/// The seed (item ID + shuffle count) decides the drawing, so a cover is the same on every
+/// launch and device until it's shuffled; the appearance only picks the palette. Ported from
+/// `scratch/grid-lab.html`, which uses the same seeds and is the place to experiment first.
+///
+/// Any change to the layouts, their order or the random draws changes existing covers. `version`
+/// is part of every seed; bump it when that's intended, so it's a deliberate one-time reshuffle.
 nonisolated public enum CoverArt {
-    public static let version = "v1"
+    public static let version = "v2"
 
     /// The seed for an item's cover. `shuffle` is how many times the user has asked for a new one.
     public static func seed(id: String, shuffle: Int = 0) -> String {
         "\(version)|\(id)|\(shuffle)"
     }
 
-    /// The cover's field color, drawn while the cover renders so it fades in from its own color.
-    public static func background(seed: String) -> Color {
-        Color(cgColor: Spec(seed: seed).palette.background)
+    /// The text set in the cover's tail: the list's name, and the date it was made when known.
+    public struct Caption: Hashable, Sendable {
+        public var title: String
+        public var date: Date?
+
+        public init(title: String = "", date: Date? = nil) {
+            self.title = title
+            self.date = date
+        }
+    }
+
+    /// The cover's paper, drawn while the cover renders so it fades in from its own color.
+    public static func background(dark: Bool) -> Color {
+        Color(cgColor: Palette.forAppearance(dark: dark).background)
     }
 
     /// The cover at `pixels` square, from the cache or freshly rendered. `scale` is the screen
-    /// scale, so dots and marks stay a legible size in points on small tiles.
-    @concurrent public static func image(seed: String, pixels: Int, scale: CGFloat) async -> CGImage? {
-        renderSync(seed: seed, pixels: pixels, scale: scale)
+    /// scale, so lines and the caption stay a legible size in points on small tiles.
+    @concurrent public static func image(seed: String, caption: Caption = .init(), pixels: Int, scale: CGFloat, dark: Bool) async -> CGImage? {
+        renderSync(seed: seed, caption: caption, pixels: pixels, scale: scale, dark: dark)
     }
 
     /// Already-rendered cover, if any, so a view can show it on its first frame.
-    public static func cached(seed: String, pixels: Int) -> CGImage? {
-        cache.object(forKey: key(seed, pixels))
+    public static func cached(seed: String, caption: Caption = .init(), pixels: Int, dark: Bool) -> CGImage? {
+        cache.object(forKey: key(seed, caption, pixels, dark))
     }
 
-    public static func renderSync(seed: String, pixels: Int, scale: CGFloat) -> CGImage? {
+    public static func renderSync(seed: String, caption: Caption = .init(), pixels: Int, scale: CGFloat, dark: Bool) -> CGImage? {
         guard pixels > 0 else { return nil }
-        if let hit = cached(seed: seed, pixels: pixels) { return hit }
-        let image = Renderer(spec: Spec(seed: seed), size: pixels, scale: scale).draw()
-        if let image { cache.setObject(image, forKey: key(seed, pixels), cost: pixels * pixels * 4) }
+        if let hit = cached(seed: seed, caption: caption, pixels: pixels, dark: dark) { return hit }
+        let spec = Spec(seed: seed, style: Style(), dark: dark)
+        let image = Renderer(spec: spec, caption: caption, size: pixels, scale: scale).draw()
+        if let image { cache.setObject(image, forKey: key(seed, caption, pixels, dark), cost: pixels * pixels * 4) }
         return image
     }
 
@@ -47,48 +63,34 @@ nonisolated public enum CoverArt {
         return cache
     }()
 
-    private static func key(_ seed: String, _ pixels: Int) -> NSString { "\(seed)@\(pixels)" as NSString }
+    private static func key(_ seed: String, _ caption: Caption, _ pixels: Int, _ dark: Bool) -> NSString {
+        "\(seed)@\(pixels)\(dark ? "d" : "l")|\(caption.title)|\(caption.date?.timeIntervalSince1970 ?? 0)" as NSString
+    }
 }
 
 // MARK: - Palettes
 
 nonisolated extension CoverArt {
     struct Palette {
-        let name: String
         let background: CGColor
-        let fills: [CGColor]
+        let ink: CGColor
+        /// The washes: a deeper one and a quieter one.
+        let washes: [CGColor]
+
+        static let wavetile = Palette(
+            background: rgb(Theme.CoverPalette.ink), ink: rgb(Theme.CoverPalette.tan),
+            washes: [rgb(Theme.CoverPalette.inkWash), rgb(Theme.CoverPalette.inkWashQuiet)]
+        )
+        static let vellum = Palette(
+            background: rgb(Theme.CoverPalette.vellum), ink: rgb(Theme.CoverPalette.graphite),
+            washes: [rgb(Theme.CoverPalette.vellumWash), rgb(Theme.CoverPalette.vellumWashQuiet)]
+        )
+
+        static func forAppearance(dark: Bool) -> Palette { dark ? wavetile : vellum }
     }
 
-    /// The brand's two: Wavetile (tan marks on the dark canvas) and Tan (dark marks on tan), each
-    /// with a quieter second fill.
-    static let palettes: [Palette] = [
-        palette("Wavetile", Theme.CoverPalette.ink, Theme.CoverPalette.tan, Theme.CoverPalette.inkSecondFill),
-        palette("Tan", Theme.CoverPalette.tan, Theme.CoverPalette.ink, Theme.CoverPalette.tanSecondFill),
-    ]
-
-    /// Dot inks: the brand tan for light dots, near-black for dark ones.
-    static let lightInk = rgb(Theme.CoverPalette.tan)
-    static let darkInk = rgb(Theme.CoverPalette.darkDot)
-
-    private static func palette(_ name: String, _ background: UInt32, _ a: UInt32, _ b: UInt32) -> Palette {
-        Palette(name: name, background: rgb(background), fills: [rgb(a), rgb(b)])
-    }
-
-    static func rgb(_ hex: UInt32) -> CGColor {
-        CGColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
-    }
-
-    /// Relative luminance (WCAG).
-    static func luminance(_ color: CGColor) -> Double {
-        let c = (color.components ?? [0, 0, 0]).prefix(3).map { v -> Double in
-            let v = Double(v)
-            return v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
-        }
-        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
-    }
-
-    static func contrastInk(on color: CGColor) -> CGColor {
-        luminance(color) > 0.22 ? darkInk : lightInk
+    static func rgb(_ hex: UInt32, alpha: CGFloat = 1) -> CGColor {
+        CGColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: alpha)
     }
 }
 
@@ -120,225 +122,191 @@ nonisolated extension CoverArt {
             return Double(t ^ (t >> 14)) / 4_294_967_296
         }
 
-        mutating func range(_ a: Double, _ b: Double) -> Double { a + next() * (b - a) }
         mutating func pick<T>(_ items: [T]) -> T { items[min(items.count - 1, Int(next() * Double(items.count)))] }
-        mutating func int(_ n: Int) -> Int { min(n - 1, Int(next() * Double(n))) }
     }
 
-    /// Snaps to a 12-column grid (or `n`), for the modernist alignment.
-    static func snap(_ v: Double, _ n: Double = 12) -> Double { (v * n).rounded() / n }
+    /// Smooth noise in about -1...1 along t in 0...1: three sines with seeded phases. Draws six
+    /// numbers, in the lab's order.
+    struct Noise {
+        let f: (Double, Double, Double), p: (Double, Double, Double)
+
+        init(_ r: inout Random) {
+            f = (1.2 + r.next() * 1.6, 3.5 + r.next() * 3, 9 + r.next() * 7)
+            p = (r.next() * 6.2832, r.next() * 6.2832, r.next() * 6.2832)
+        }
+
+        func callAsFunction(_ t: Double) -> Double {
+            0.6 * sin(f.0 * t * 6.2832 + p.0) + 0.3 * sin(f.1 * t * 6.2832 + p.1) + 0.1 * sin(f.2 * t * 6.2832 + p.2)
+        }
+    }
 }
 
-// MARK: - Shapes
+// MARK: - Grid
 
 nonisolated extension CoverArt {
-    /// One shape in the unit square (y down). Angles are radians, increasing clockwise on screen.
-    enum Shape {
-        case circle(cx: Double, cy: Double, r: Double)
-        /// A disc clipped to the angles `a0...a1`: halves (π) and quarters (π/2).
-        case wedge(cx: Double, cy: Double, r: Double, a0: Double, a1: Double)
-        case triangle(SIMD2<Double>, SIMD2<Double>, SIMD2<Double>)
-        case rect(x: Double, y: Double, w: Double, h: Double)
+    /// Units per side: every measure on a cover is in sixtieths of it.
+    static let units = 60.0
 
-        var isFlat: Bool {
-            switch self {
-            case .triangle, .rect: true
-            case .circle, .wedge: false
-            }
+    /// The type area, in units.
+    struct Area {
+        var x, y, w, h: Double
+
+        /// Left edge of column `c` of `cols`, with gutter `g`.
+        func colX(_ cols: Int, _ g: Double, _ c: Int) -> Double { x + Double(c) * ((w - Double(cols - 1) * g) / Double(cols) + g) }
+        /// Origin and width of columns `c0..<c1`.
+        func span(_ cols: Int, _ g: Double, _ c0: Int, _ c1: Int) -> (Double, Double) {
+            (colX(cols, g, c0), colX(cols, g, c1) - g - colX(cols, g, c0))
         }
-
-        var bounds: (x0: Double, y0: Double, x1: Double, y1: Double) {
-            switch self {
-            case let .circle(cx, cy, r), let .wedge(cx, cy, r, _, _):
-                return (cx - r, cy - r, cx + r, cy + r)
-            case let .triangle(a, b, c):
-                return (min(a.x, b.x, c.x), min(a.y, b.y, c.y), max(a.x, b.x, c.x), max(a.y, b.y, c.y))
-            case let .rect(x, y, w, h):
-                return (x, y, x + w, y + h)
-            }
-        }
-
-        func contains(_ x: Double, _ y: Double) -> Bool {
-            switch self {
-            case let .circle(cx, cy, r):
-                return (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r
-            case let .wedge(cx, cy, r, a0, a1):
-                let dx = x - cx, dy = y - cy
-                guard dx * dx + dy * dy <= r * r else { return false }
-                let twoPi = 2 * Double.pi
-                let offset = (atan2(dy, dx) - a0).truncatingRemainder(dividingBy: twoPi)
-                return (offset < 0 ? offset + twoPi : offset) <= a1 - a0
-            case let .triangle(a, b, c):
-                func side(_ p: SIMD2<Double>, _ q: SIMD2<Double>, _ r: SIMD2<Double>) -> Double {
-                    (p.x - r.x) * (q.y - r.y) - (q.x - r.x) * (p.y - r.y)
-                }
-                let p = SIMD2(x, y), d1 = side(p, a, b), d2 = side(p, b, c), d3 = side(p, c, a)
-                return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))
-            case let .rect(rx, ry, w, h):
-                return x >= rx && x <= rx + w && y >= ry && y <= ry + h
-            }
-        }
-
-        /// How lit the surface is at (x, y), 0...1. Discs shade as spheres, bars as rods (a
-        /// cylinder across the short side), triangles as a ramp.
-        func tone(_ x: Double, _ y: Double, light l: SIMD3<Double>) -> Double {
-            switch self {
-            case let .circle(cx, cy, r), let .wedge(cx, cy, r, _, _):
-                let nx = (x - cx) / r, ny = (y - cy) / r
-                let nz = max(0, 1 - nx * nx - ny * ny).squareRoot()
-                return max(0, nx * l.x + ny * l.y + nz * l.z)
-            case .triangle:
-                let b = bounds
-                let u = (x - (b.x0 + b.x1) / 2) * l.x + (y - (b.y0 + b.y1) / 2) * l.y
-                let span = max(b.x1 - b.x0, b.y1 - b.y0)
-                return min(1, max(0, 0.5 + u / span * 1.4))
-            case let .rect(rx, ry, w, h):
-                let horizontal = w >= h
-                let t = horizontal ? (y - ry) / h * 2 - 1 : (x - rx) / w * 2 - 1
-                let nz = max(0, 1 - t * t).squareRoot()
-                return max(0, (horizontal ? t * l.y : t * l.x) + nz * l.z)
-            }
-        }
-
-        /// A random point on the outline (the arc for discs) and its outward normal.
-        func edgePoint(_ rand: inout Random) -> (x: Double, y: Double, nx: Double, ny: Double) {
-            switch self {
-            case let .circle(cx, cy, r):
-                let a = rand.next() * 2 * .pi
-                return (cx + cos(a) * r, cy + sin(a) * r, cos(a), sin(a))
-            case let .wedge(cx, cy, r, a0, a1):
-                let a = a0 + rand.next() * (a1 - a0)
-                return (cx + cos(a) * r, cy + sin(a) * r, cos(a), sin(a))
-            case let .triangle(a, b, c):
-                let points = [a, b, c], i = rand.int(3), p = points[i], q = points[(i + 1) % 3], t = rand.next()
-                var n = SIMD2(q.y - p.y, -(q.x - p.x))
-                n /= max(1e-9, (n * n).sum().squareRoot())
-                let e = p + (q - p) * t, centroid = (a + b + c) / 3
-                if ((e - centroid) * n).sum() < 0 { n = -n }
-                return (e.x, e.y, n.x, n.y)
-            case let .rect(x, y, w, h):
-                let p = rand.next() * 2 * (w + h)
-                if p < w { return (x + p, y, 0, -1) }
-                if p < w + h { return (x + w, y + p - w, 1, 0) }
-                if p < 2 * w + h { return (x + p - w - h, y + h, 0, 1) }
-                return (x, y + p - 2 * w - h, -1, 0)
-            }
-        }
-
-        func path(size s: Double) -> CGPath {
-            switch self {
-            case let .circle(cx, cy, r):
-                return CGPath(ellipseIn: CGRect(x: (cx - r) * s, y: (cy - r) * s, width: 2 * r * s, height: 2 * r * s), transform: nil)
-            case let .wedge(cx, cy, r, a0, a1):
-                let center = CGPoint(x: cx * s, y: cy * s)
-                let path = UIBezierPath()
-                path.move(to: center)
-                path.addArc(withCenter: center, radius: r * s, startAngle: a0, endAngle: a1, clockwise: true)
-                path.close()
-                return path.cgPath
-            case let .triangle(a, b, c):
-                let path = CGMutablePath()
-                path.addLines(between: [a, b, c].map { CGPoint(x: $0.x * s, y: $0.y * s) })
-                path.closeSubpath()
-                return path
-            case let .rect(x, y, w, h):
-                return CGPath(rect: CGRect(x: x * s, y: y * s, width: w * s, height: h * s), transform: nil)
-            }
+        func rowY(_ rows: Int, _ g: Double, _ r: Int) -> Double { y + Double(r) * ((h - Double(rows - 1) * g) / Double(rows) + g) }
+        func rowSpan(_ rows: Int, _ g: Double, _ r0: Int, _ r1: Int) -> (Double, Double) {
+            (rowY(rows, g, r0), rowY(rows, g, r1) - g - rowY(rows, g, r0))
         }
     }
 
-    struct Layer {
-        let shape: Shape
-        /// Index into the palette's fills.
-        let fill: Int
+    /// A pencil line. Lines in an evenly spaced family carry their `pitch` and index, so small
+    /// covers can thin them to every k-th line (`keeps`).
+    struct Line {
+        var x0, y0, x1, y1: Double
+        var weight = 1.0
+        var alpha = 1.0
+        var pitch: Double?
+        var index = 0
+        var count = 0
+        /// The family's last line is an edge, kept however much the family is thinned.
+        var isEdgeFamily = false
+
+        /// Keeps every k-th line, k a divisor of the count, so the grid stays whole; with no
+        /// divisor, only the first line and the edge.
+        func keeps(minPitch: Double) -> Bool {
+            guard let pitch, pitch < minPitch else { return true }
+            var k = Int.max
+            if count >= 2 {
+                for d in 2...count where count % d == 0 && pitch * Double(d) >= minPitch { k = d; break }
+            }
+            return index % k == 0 || (isEdgeFamily && index == count)
+        }
+    }
+
+    enum Prim {
+        case line(Line)
+        /// A wash over the rectangle; `tone` indexes the palette's washes.
+        case wash(x: Double, y: Double, w: Double, h: Double, tone: Int, alpha: Double, solid: Bool)
+        /// A bar lifted off the lines: paper-filled, outlined in pencil.
+        case poly([SIMD2<Double>])
+    }
+
+    static func vertical(_ x: Double, _ a: Area, weight: Double = 1, alpha: Double = 1, pitch: Double? = nil, index: Int = 0, count: Int = 0, edges: Bool = false) -> Prim {
+        .line(Line(x0: x, y0: a.y, x1: x, y1: a.y + a.h, weight: weight, alpha: alpha, pitch: pitch, index: index, count: count, isEdgeFamily: edges))
+    }
+
+    static func horizontal(_ y: Double, _ a: Area, weight: Double = 1, alpha: Double = 1, pitch: Double? = nil, index: Int = 0, count: Int = 0, edges: Bool = false) -> Prim {
+        .line(Line(x0: a.x, y0: y, x1: a.x + a.w, y1: y, weight: weight, alpha: alpha, pitch: pitch, index: index, count: count, isEdgeFamily: edges))
     }
 }
 
 // MARK: - Layouts
 
 nonisolated extension CoverArt {
-    /// Seven layouts, each 1–4 shapes snapped to the grid.
+    struct Built {
+        var area: Area
+        var prims: [Prim]
+        var label: String
+        /// The layout draws its own edge, so the plate edge isn't added.
+        var framed = false
+    }
+
+    /// Six layouts after the paintings. Their order is part of every cover; append new ones.
     enum Layout: String, CaseIterable {
-        case sun, halves, truchet, arches, diagonal, dotgrid, pills
+        case lattice, stripes, nested, bands, fields, shelves
 
-        /// Short code for the overlay (e.g. `TRU.04`).
-        var code: String { String(rawValue.prefix(3)).uppercased() }
-
-        func layers(_ r: inout Random) -> [Layer] {
+        func build(_ r: inout Random, _ A: Area, _ style: Style) -> Built {
             switch self {
-            case .sun:
-                let radius = snap(r.range(0.2, 0.34))
-                let cx = snap(r.range(radius + 0.08, 1 - radius - 0.08)), cy = snap(r.range(radius + 0.08, 1 - radius - 0.12))
-                var layers = [Layer(shape: .circle(cx: cx, cy: cy, r: radius), fill: 0)]
-                if r.next() < 0.6 {
-                    // A horizon bar behind it.
-                    let y = snap(r.range(0.72, 0.86)), h = snap(r.range(0.04, 0.12), 24)
-                    layers.insert(Layer(shape: .rect(x: 0, y: y, w: 1, h: h), fill: 1), at: 0)
+            case .lattice:
+                // The fine graphite grid of rectangular cells, shortened to whole cells (the
+                // book's 57 → 55 lines); the tail takes the remainder.
+                let V = max(4, Int((Double(r.pick([12, 16, 20, 24])) * style.density).rounded()))
+                let cw = A.w / Double(V), ch = cw * r.pick([0.5, 1, 1.5, 2, 3])
+                let H = max(2, Int((A.h / ch).rounded(.down)))
+                var a = A
+                a.h = Double(H) * ch
+                var prims: [Prim] = (0...V).map { vertical(a.x + Double($0) * cw, a, pitch: cw, index: $0, count: V, edges: true) }
+                prims += (0...H).map { horizontal(a.y + Double($0) * ch, a, pitch: ch, index: $0, count: H, edges: true) }
+                return Built(area: a, prims: prims, label: "LAT.\(V)×\(H)", framed: true)
+
+            case .stripes:
+                // Vertical lines alone: even, or in clusters on the column edges.
+                if r.next() < 0.5 {
+                    let n = max(6, Int((Double(r.pick([24, 32, 40])) * style.density).rounded()))
+                    let prims = (0...n).map { vertical(A.x + Double($0) * A.w / Double(n), A, weight: 0.8, pitch: A.w / Double(n), index: $0, count: n, edges: true) }
+                    return Built(area: A, prims: prims, label: "STR.\(n)")
                 }
-                return layers
-            case .halves:
-                let radius = snap(r.range(0.22, 0.32)), gap = snap(r.range(0, 0.08), 24)
-                let vertical = r.next() < 0.5, off = snap(r.range(-0.1, 0.1))
-                if vertical {
-                    return [
-                        Layer(shape: .wedge(cx: 0.5 - gap, cy: 0.5 + off, r: radius, a0: .pi / 2, a1: .pi * 1.5), fill: 0),
-                        Layer(shape: .wedge(cx: 0.5 + gap, cy: 0.5 - off, r: radius, a0: -.pi / 2, a1: .pi / 2), fill: 1),
-                    ]
-                }
-                return [
-                    Layer(shape: .wedge(cx: 0.5 + off, cy: 0.5 - gap, r: radius, a0: .pi, a1: .pi * 2), fill: 0),
-                    Layer(shape: .wedge(cx: 0.5 - off, cy: 0.5 + gap, r: radius, a0: 0, a1: .pi), fill: 1),
-                ]
-            case .truchet:
-                // Quarter discs pivoting on the corners of a 2×2 grid.
-                let n = 2, margin = 0.1, cell = (1 - 2 * margin) / Double(n)
-                var layers: [Layer] = []
-                for i in 0..<n {
-                    for j in 0..<n {
-                        let isLast = i == n - 1 && j == n - 1
-                        if r.next() < 0.18, !(layers.isEmpty && isLast) { continue }
-                        let k = r.int(4)
-                        let px = margin + Double(i + (k == 1 || k == 2 ? 1 : 0)) * cell
-                        let py = margin + Double(j + (k >= 2 ? 1 : 0)) * cell
-                        let a0 = Double(k) * .pi / 2
-                        layers.append(Layer(shape: .wedge(cx: px, cy: py, r: cell, a0: a0, a1: a0 + .pi / 2), fill: r.next() < 0.75 ? 0 : 1))
+                let cols = r.pick([4, 5, 6, 8]), q = r.pick([3, 4, 5, 6])
+                let cw = A.w / Double(cols), s = cw * r.pick([0.06, 0.09, 0.12])
+                var prims: [Prim] = []
+                for c in 0..<cols {
+                    for j in 0..<q {
+                        prims.append(vertical(A.x + Double(c) * cw + Double(j) * s, A, weight: 0.7, pitch: s, index: j, count: q - 1))
                     }
                 }
-                return layers
-            case .arches:
-                let n = r.pick([2, 3, 4]), cx = snap(r.range(0.3, 0.7)), base = snap(r.range(0.7, 0.9))
-                let radius = snap(r.range(0.3, 0.42)), step = radius / Double(n)
-                return (0..<n).map { i in
-                    Layer(shape: .wedge(cx: cx, cy: base, r: radius - Double(i) * step, a0: .pi, a1: .pi * 2), fill: i % 2)
+                prims.append(vertical(A.x + A.w, A, weight: 0.7))
+                return Built(area: A, prims: prims, label: "STR.\(cols)/\(q)")
+
+            case .nested:
+                // A major grid of fields, each column ruled again with fine verticals.
+                let C = r.pick([3, 4, 5]), R = r.pick([4, 5, 6]), q = max(2, Int((Double(r.pick([4, 6, 8])) * style.density).rounded()))
+                let cw = A.w / Double(C)
+                var prims: [Prim] = []
+                for c in 0..<C {
+                    for i in 1..<q {
+                        prims.append(vertical(A.x + Double(c) * cw + Double(i) * cw / Double(q), A, weight: 0.55, alpha: 0.75, pitch: cw / Double(q), index: i, count: q))
+                    }
                 }
-            case .diagonal:
-                let corner = r.int(4)
-                let p: [SIMD2<Double>] = [[0, 0], [1, 0], [1, 1], [0, 1]]
-                let radius = snap(r.range(0.14, 0.22))
-                return [
-                    Layer(shape: .triangle(p[corner], p[(corner + 1) % 4], p[(corner + 3) % 4]), fill: 1),
-                    Layer(shape: .circle(cx: snap(r.range(0.3, 0.7)), cy: snap(r.range(0.3, 0.7)), r: radius), fill: 0),
-                ]
-            case .dotgrid:
-                let n = 2, margin = 0.14, cell = (1 - 2 * margin) / Double(n), radius = cell * r.range(0.3, 0.46)
-                let hot = r.int(n * n)
-                var layers: [Layer] = []
-                for i in 0..<(n * n) {
-                    if i != hot, r.next() < 0.2 { continue }
-                    let x = margin + (Double(i % n) + 0.5) * cell, y = margin + (Double(i / n) + 0.5) * cell
-                    layers.append(Layer(shape: .circle(cx: x, cy: y, r: i == hot ? cell * 0.48 : radius), fill: i == hot ? 0 : 1))
+                prims += (0...C).map { vertical(A.x + Double($0) * cw, A, weight: 1.15, pitch: cw, index: $0, count: C, edges: true) }
+                prims += (0...R).map { horizontal(A.y + Double($0) * A.h / Double(R), A, weight: 1.15, pitch: A.h / Double(R), index: $0, count: R, edges: true) }
+                return Built(area: A, prims: prims, label: "NST.\(C)×\(R)/\(q)", framed: true)
+
+            case .bands:
+                // Wide and narrow bands, 2:1, the narrow ones washed.
+                let n = r.pick([2, 3, 4]), isVertical = r.next() < 0.7, cols = n * 3
+                let prims: [Prim] = (0..<n).map { k in
+                    let c0 = k * 3 + 2
+                    if isVertical {
+                        let (x, w) = A.span(cols, 0, c0, c0 + 1)
+                        return .wash(x: x, y: A.y, w: w, h: A.h, tone: 0, alpha: 1, solid: false)
+                    }
+                    let (y, h) = A.rowSpan(cols, 0, c0, c0 + 1)
+                    return .wash(x: A.x, y: y, w: A.w, h: h, tone: 0, alpha: 1, solid: false)
                 }
-                return layers
-            case .pills:
-                // A column of half discs, like a stacked capsule.
-                let n = r.pick([2, 3, 4]), w = snap(r.range(0.28, 0.46)), x = snap(r.range(0.15, 0.85 - w)), h = 0.76 / Double(n)
-                return (0..<n).map { i in
-                    let y = 0.12 + Double(i) * h, flip = (i + (r.next() < 0.5 ? 0 : 1)) % 2 == 1
-                    return Layer(
-                        shape: .wedge(cx: x + w / 2, cy: flip ? y : y + h, r: w / 2, a0: flip ? 0 : .pi, a1: flip ? .pi : .pi * 2),
-                        fill: i % 2
-                    )
+                return Built(area: A, prims: prims, label: "BND.\(n)\(isVertical ? "V" : "H")", framed: true)
+
+            case .fields:
+                // Stacked rectangles on the column grid: one to three fields, one empty row apart.
+                let n = r.pick([1, 2, 2, 2, 3]), f = n == 3 ? r.pick([2, 3]) : r.pick([2, 3, 4])
+                let rows = n * f + n + 1, cols = r.pick([8, 10, 12]), g = style.gutter
+                let wc = Int((Double(cols) * r.pick([0.5, 0.6, 0.7])).rounded())
+                let c0 = Int((Double(cols - wc) / 2).rounded()) + r.pick([0, 0, 1])
+                let start = min(c0, cols - wc)
+                let (x, w) = A.span(cols, g, start, start + wc)
+                let first = r.next() < 0.5 ? 0 : 1
+                let prims: [Prim] = (0..<n).map { k in
+                    let r0 = 1 + k * (f + 1)
+                    let (y, h) = A.rowSpan(rows, g, r0, r0 + f)
+                    return .wash(x: x, y: y, w: w, h: h, tone: (first + k) % 2, alpha: 1, solid: true)
                 }
+                return Built(area: A, prims: prims, label: "FLD.\(n)×\(f)")
+
+            case .shelves:
+                // Lines behind lifted bars, every other row, with an optional slant.
+                let n = max(8, Int((Double(r.pick([28, 36, 44])) * style.density).rounded())), K = r.pick([3, 4, 5, 6]), rows = 2 * K + 1
+                let pitch = A.w / Double(n)
+                let inset = (Double(n) * r.pick([0.1, 0.14])).rounded() * pitch
+                let skew = r.pick([0.0, 0, 1, 2]) * pitch
+                var prims: [Prim] = (0...n).map { vertical(A.x + Double($0) * pitch, A, weight: 0.7, pitch: pitch, index: $0, count: n, edges: true) }
+                for k in 0..<K {
+                    let (y, h) = A.rowSpan(rows, 0, 2 * k + 1, 2 * k + 2), x0 = A.x + inset, x1 = A.x + A.w - inset
+                    prims.append(.poly([[x0 + skew, y], [x1 + skew, y], [x1 - skew, y + h], [x0 - skew, y + h]]))
+                }
+                return Built(area: A, prims: prims, label: "SHV.\(K)")
             }
         }
     }
@@ -347,26 +315,42 @@ nonisolated extension CoverArt {
 // MARK: - Spec
 
 nonisolated extension CoverArt {
-    /// Everything a seed decides: palette, layout, light, and the shapes.
+    /// The lab's defaults, in units of 1/60 of the cover: margin, extra tail depth and gutter;
+    /// line density, pencil weight (px per 1000px), hand wobble, wash strength, paper grain, and
+    /// the closest two lines may come on screen, in points.
+    struct Style {
+        var margin = 6.0
+        var tail = 3.0
+        var gutter = 1.0
+        var density = 1.0
+        var weight = 1.0
+        var wobble = 0.5
+        var wash = 0.7
+        var grain = 0.05
+        var minPitch = 2.5
+
+        /// The type area: equal head and sides, a deeper tail.
+        var area: Area {
+            Area(x: margin, y: margin, w: units - 2 * margin, h: units - 2 * margin - tail)
+        }
+    }
+
+    /// Everything a seed decides, plus the appearance's palette.
     struct Spec {
         let seed: UInt32
         let palette: Palette
-        let fills: [CGColor]
         let layout: Layout
-        /// Unit light vector, y down, mostly from above.
-        let light: SIMD3<Double>
-        let layers: [Layer]
+        let style: Style
+        let built: Built
 
-        init(seed string: String) {
+        init(seed string: String, style: Style, dark: Bool) {
             seed = CoverArt.hash(string)
             var r = Random(seed)
-            palette = r.pick(CoverArt.palettes)
             layout = r.pick(Layout.allCases)
-            let azimuth = r.range(.pi * 1.05, .pi * 1.95), elevation = r.range(0.25, 0.7)
-            light = SIMD3(cos(elevation) * cos(azimuth), cos(elevation) * sin(azimuth), sin(elevation))
-            fills = r.next() < 0.3 ? palette.fills.reversed() : palette.fills
-            var shapeRandom = Random(seed ^ 0x9E37_79B9)
-            layers = layout.layers(&shapeRandom)
+            palette = .forAppearance(dark: dark)
+            self.style = style
+            var shapes = Random(seed ^ 0x9E37_79B9)
+            built = layout.build(&shapes, style.area, style)
         }
     }
 }
@@ -374,182 +358,200 @@ nonisolated extension CoverArt {
 // MARK: - Rendering
 
 nonisolated extension CoverArt {
-    /// The lab's defaults: dot gap (unit square), dot size per 1000px, tone exponent, how much
-    /// the light shades (vs. flat), background grain, stray dust count and reach.
-    struct Style {
-        var spacing = 0.0066
-        var dotSize = 1.35
-        var contrast = 0.9
-        var lightStrength = 0.51
-        var grain = 0.05
-        var stray = 500.0
-        var dustReach = 0.06
-    }
-
     struct Renderer {
         let spec: Spec
+        let caption: Caption
         let size: Int
         let scale: CGFloat
-        var style = Style()
 
         func draw() -> CGImage? {
-            let s = Double(size)
-            // Small tiles keep dots at least 0.35pt and widen the gap with them, so the texture
-            // stays visible instead of turning into sub-pixel noise.
-            let dotRadius = max(style.dotSize * s / 1000, 0.35 * Double(scale))
-            let spacing = max(style.spacing, dotRadius * 5.6 / s)
+            guard let cg = CGContext(
+                data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: size * 4,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+            ) else { return nil }
+            // y down, as in the lab and UIKit.
+            cg.translateBy(x: 0, y: CGFloat(size))
+            cg.scaleBy(x: 1, y: -1)
 
-            let format = UIGraphicsImageRendererFormat()
-            format.scale = 1
-            format.opaque = true
-            let renderer = UIGraphicsImageRenderer(size: CGSize(width: size, height: size), format: format)
-            let image = renderer.image { context in
-                let cg = context.cgContext
-                var rand = Random(spec.seed ^ 0x51ED_270B)
-                var dots = DotBatch(scale: s, radius: dotRadius)
+            let s = Double(size), u = s / units, style = spec.style
+            var pen = Pen(cg: cg, u: u, size: s, scale: Double(scale), style: style, palette: spec.palette, rand: Random(spec.seed ^ 0x51ED_270B))
+            cg.setFillColor(spec.palette.background)
+            cg.fill(CGRect(x: 0, y: 0, width: s, height: s))
 
-                cg.setFillColor(spec.palette.background)
-                cg.fill(CGRect(x: 0, y: 0, width: s, height: s))
-
-                // Grain on the field.
-                let backgroundInk = CoverArt.contrastInk(on: spec.palette.background)
-                stipple(&rand, bounds: (0, 0, 1, 1), spacing: spacing * 1.4, budget: 3, density: { _, _ in style.grain }) {
-                    dots.add($0, $1, $2)
+            let minPitch = style.minPitch * Double(scale) / u
+            for prim in spec.built.prims {
+                switch prim {
+                case let .wash(x, y, w, h, tone, alpha, solid): pen.wash(x: x, y: y, w: w, h: h, tone: tone, alpha: alpha, solid: solid)
+                case let .poly(points): pen.poly(points)
+                case let .line(line): if line.keeps(minPitch: minPitch) { pen.line(line) }
                 }
-                dots.fill(cg, backgroundInk)
-
-                for layer in spec.layers {
-                    let shape = layer.shape, fill = spec.fills[layer.fill]
-                    cg.addPath(shape.path(size: s))
-                    cg.setFillColor(fill)
-                    cg.fillPath()
-
-                    // Dots mean light when they're lighter than the fill, shadow when darker.
-                    let ink = CoverArt.contrastInk(on: fill)
-                    let inkIsLight = CoverArt.luminance(ink) > CoverArt.luminance(fill)
-                    stipple(&rand, bounds: shape.bounds, spacing: spacing, budget: 7, density: { x, y in
-                        guard shape.contains(x, y) else { return 0 }
-                        let lit = (1 - style.lightStrength) + style.lightStrength * (0.08 + 0.92 * shape.tone(x, y, light: spec.light))
-                        return pow(max(0, inkIsLight ? lit : 1 - lit), style.contrast)
-                    }) { dots.add($0, $1, $2) }
-                    dots.fill(cg, ink)
-
-                    // Dust kicked off the outline in the shape's color, heavier on the lit side.
-                    let count = Int(style.stray * (shape.isFlat ? 0.6 : 1) / max(1, Double(spec.layers.count).squareRoot()))
-                    for _ in 0..<count {
-                        let e = shape.edgePoint(&rand), d = -log(1 - rand.next()) * style.dustReach
-                        let x = e.x + e.nx * d, y = e.y + e.ny * d
-                        guard (0...1).contains(x), (0...1).contains(y), !shape.contains(x, y) else { continue }
-                        let facing = 0.5 + 0.5 * max(0, e.nx * spec.light.x + e.ny * spec.light.y)
-                        guard rand.next() <= facing else { continue }
-                        dots.add(x, y, 0.7 + rand.next() * 0.4)
-                    }
-                    dots.fill(cg, fill)
-                }
-
-                drawOverlay(cg, size: s, ink: backgroundInk)
             }
-            return image.cgImage
+            grain(cg, amount: style.grain)
+            drawCaption(cg, u: u)
+            return cg.makeImage()
         }
 
-        /// Registration marks in the corners; the seed code and layout code along the bottom on
-        /// covers big enough to read them.
-        private func drawOverlay(_ cg: CGContext, size s: Double, ink: CGColor) {
-            let hair = max(1, s / 1000) * 1.2, margin = s * 0.045, arm = s * 0.018
-            cg.setAlpha(0.7)
-            cg.setStrokeColor(ink)
-            cg.setLineWidth(hair)
-            for (x, y) in [(margin, margin), (s - margin, margin), (margin, s - margin), (s - margin, s - margin)] {
-                cg.move(to: CGPoint(x: x - arm, y: y))
-                cg.addLine(to: CGPoint(x: x + arm, y: y))
-                cg.move(to: CGPoint(x: x, y: y - arm))
-                cg.addLine(to: CGPoint(x: x, y: y + arm))
+        /// Paper grain: every pixel nudged lighter or darker, seeded.
+        private func grain(_ cg: CGContext, amount: Double) {
+            guard amount > 0, let data = cg.data else { return }
+            let bytes = data.bindMemory(to: UInt8.self, capacity: cg.bytesPerRow * size)
+            var rand = Random(spec.seed ^ 0x2545_F491)
+            let a = amount * 255
+            for row in 0..<size {
+                let base = row * cg.bytesPerRow
+                for col in 0..<size {
+                    let v = (rand.next() - 0.5) * a, i = base + col * 4
+                    for c in 0..<3 { bytes[i + c] = UInt8(max(0, min(255, (Double(bytes[i + c]) + v).rounded()))) }
+                }
             }
-            cg.strokePath()
+        }
 
-            guard s / Double(scale) >= 200 else { return }
-            let hex = String(spec.seed, radix: 16, uppercase: true)
-            let code = String(repeating: "0", count: max(0, 8 - hex.count)) + hex
-            let fontSize = (s * 0.026).rounded()
+        /// The list's name and the date it was made, in mono, on a unit line in the tail and
+        /// flush with the type area's edges (the book's page number: aligned to the column edge,
+        /// an empty line or more below the type area). Only on covers big enough to read it.
+        private func drawCaption(_ cg: CGContext, u: Double) {
+            let area = spec.built.area, type = spec.style.area
+            let tail = units - (area.y + area.h)
+            guard Double(size) / Double(scale) >= 200, tail >= 3 else { return }
+            let date = caption.date.map { Self.dateFormat.string(from: $0) } ?? ""
+            guard !caption.title.isEmpty || !date.isEmpty else { return }
+
+            let baseline = (area.y + area.h + max(2, (tail / 2).rounded())).rounded() * u
+            let fontSize = (u * 1.2).rounded()
             let font = UIFont(name: BrandFont.monoName, size: fontSize) ?? .monospacedSystemFont(ofSize: fontSize, weight: .regular)
-            let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor(cgColor: ink).withAlphaComponent(0.7)]
-            let baseline = s - margin + s * 0.009
-            let left = NSAttributedString(string: "WT/\(code.prefix(4))·\(code.suffix(4))", attributes: attributes)
-            let right = NSAttributedString(string: "\(spec.layout.code).\(String(format: "%02d", spec.layers.count))", attributes: attributes)
-            cg.setAlpha(1)
-            left.draw(at: CGPoint(x: margin + arm * 1.6, y: baseline - font.ascender))
-            right.draw(at: CGPoint(x: s - margin - arm * 1.6 - right.size().width, y: baseline - font.ascender))
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.lineBreakMode = .byTruncatingTail
+            let attributes: [NSAttributedString.Key: Any] = [
+                .font: font, .foregroundColor: UIColor(cgColor: spec.palette.ink).withAlphaComponent(0.7), .paragraphStyle: paragraph,
+            ]
+            let top = baseline - font.ascender, left = type.x * u, right = (type.x + type.w) * u
+            UIGraphicsPushContext(cg)
+            defer { UIGraphicsPopContext() }
+            let dateText = NSAttributedString(string: date, attributes: attributes)
+            let dateWidth = dateText.size().width
+            dateText.draw(at: CGPoint(x: right - dateWidth, y: top))
+            // The name takes the rest of the line, two units clear of the date.
+            let nameWidth = right - left - (date.isEmpty ? 0 : dateWidth + 2 * u)
+            NSAttributedString(string: caption.title, attributes: attributes)
+                .draw(with: CGRect(x: left, y: top, width: max(0, nameWidth), height: font.lineHeight), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], context: nil)
         }
+
+        private static let dateFormat: DateFormatter = {
+            let f = DateFormatter()
+            f.locale = Locale(identifier: "en_US_POSIX")
+            f.dateFormat = "yyyy.MM.dd"
+            return f
+        }()
     }
 
-    /// Dots collected into one path per color, then filled once.
-    struct DotBatch {
+    /// Draws in pencil and wash, taking its randomness in the lab's order.
+    struct Pen {
+        let cg: CGContext
+        let u: Double
+        let size: Double
         let scale: Double
-        let radius: Double
-        private var path = CGMutablePath()
+        let style: Style
+        let palette: Palette
+        var rand: Random
 
-        init(scale: Double, radius: Double) {
-            self.scale = scale
-            self.radius = radius
+        mutating func line(_ p: Line) {
+            let x0 = p.x0 * u, y0 = p.y0 * u, dx = (p.x1 - p.x0) * u, dy = (p.y1 - p.y0) * u
+            let length = (dx * dx + dy * dy).squareRoot()
+            guard length >= 1 else { return }
+            let nx = -dy / length, ny = dx / length, amp = style.wobble * u * 0.06
+            let wobble = Noise(&rand), pressure = Noise(&rand)
+            let steps = max(2, Int((length / (2.5 * scale)).rounded(.up))), chunk = 6
+            cg.setLineWidth(max(0.5 * scale, style.weight * size / 1000 * p.weight))
+            cg.setStrokeColor(palette.ink)
+            cg.setLineCap(.butt)
+            cg.setLineJoin(.round)
+            let base = p.alpha * 0.9
+            for s in stride(from: 0, to: steps, by: chunk) {
+                if rand.next() < 0.002 * style.wobble { continue } // the pencil skips
+                for j in s...min(steps, s + chunk) {
+                    let t = Double(j) / Double(steps), o = wobble(t) * amp
+                    let point = CGPoint(x: x0 + dx * t + nx * o, y: y0 + dy * t + ny * o)
+                    j == s ? cg.move(to: point) : cg.addLine(to: point)
+                }
+                let press = 0.5 + 0.5 * pressure((Double(s) + Double(chunk) / 2) / Double(steps))
+                cg.setAlpha(base * (0.6 + 0.32 * press) * (0.9 + 0.1 * rand.next()))
+                cg.strokePath()
+            }
+            cg.setAlpha(1)
         }
 
-        mutating func add(_ x: Double, _ y: Double, _ size: Double) {
-            let r = radius * size
-            path.addEllipse(in: CGRect(x: x * scale - r, y: y * scale - r, width: 2 * r, height: 2 * r))
-        }
-
-        mutating func fill(_ cg: CGContext, _ color: CGColor) {
-            guard !path.isEmpty else { return }
-            cg.addPath(path)
+        mutating func wash(x ux: Double, y uy: Double, w uw: Double, h uh: Double, tone: Int, alpha: Double, solid: Bool) {
+            let color = palette.washes[tone]
+            let x = ux * u, y = uy * u, w = uw * u, h = uh * u, j = style.wobble * u * 0.07
+            cg.saveGState()
+            cg.addPath(edgePath(x, y, w, h, jitter: j, step: 6 * scale))
+            cg.clip()
+            cg.setAlpha(min(1, style.wash * alpha * (solid ? 1.25 : 1)))
             cg.setFillColor(color)
-            cg.fillPath()
-            path = CGMutablePath()
-        }
-    }
+            cg.fill(CGRect(x: x - 2 * j, y: y - 2 * j, width: w + 4 * j, height: h + 4 * j))
 
-    /// Evenly spaced stipple, as in the portfolio's stippled planet: random throws, each rejected
-    /// if it lands within `spacing / √density` of a placed dot, so density follows tone without
-    /// the clumps of plain random sampling. A grid of cell `spacing` (density ≤ 1 keeps at most a
-    /// few dots per cell) makes the neighbor check cheap.
-    static func stipple(
-        _ rand: inout Random,
-        bounds: (x0: Double, y0: Double, x1: Double, y1: Double),
-        spacing: Double,
-        budget: Double,
-        density: (Double, Double) -> Double,
-        emit: (Double, Double, Double) -> Void
-    ) {
-        let x0 = max(0, bounds.x0), y0 = max(0, bounds.y0), x1 = min(1, bounds.x1), y1 = min(1, bounds.y1)
-        let w = x1 - x0, h = y1 - y0
-        guard w > 0, h > 0 else { return }
-        let columns = Int((w / spacing).rounded(.up)) + 1, rows = Int((h / spacing).rounded(.up)) + 1
-        var head = [Int32](repeating: -1, count: columns * rows)
-        var next: [Int32] = [], px: [Double] = [], py: [Double] = []
-        let tries = Int(w * h * budget / (spacing * spacing))
-        for _ in 0..<tries {
-            let x = x0 + rand.next() * w, y = y0 + rand.next() * h
-            let d = density(x, y)
-            guard d >= 0.004 else { continue }
-            let gap = spacing / d.squareRoot(), gap2 = gap * gap, reach = Int((gap / spacing).rounded(.up))
-            let cx = min(columns - 1, Int((x - x0) / spacing)), cy = min(rows - 1, Int((y - y0) / spacing))
-            var clear = true
-            search: for gy in max(0, cy - reach)...min(rows - 1, cy + reach) {
-                for gx in max(0, cx - reach)...min(columns - 1, cx + reach) {
-                    var j = head[gy * columns + gx]
-                    while j >= 0 {
-                        let dx = px[Int(j)] - x, dy = py[Int(j)] - y
-                        if dx * dx + dy * dy < gap2 { clear = false; break search }
-                        j = next[Int(j)]
-                    }
+            // Pigment pools and lifts: soft blotches of the wash and of the paper.
+            let space = CGColorSpace(name: CGColorSpace.sRGB)!
+            let blotches = min(60, 6 + Int((w * h / (u * u * 10)).rounded()))
+            for _ in 0..<blotches {
+                let cx = x + rand.next() * w, cy = y + rand.next() * h, radius = min(w, h) * (0.3 + rand.next() * 0.9)
+                let c = rand.next() < 0.5 ? color : palette.background
+                let clear = c.copy(alpha: 0) ?? c
+                guard let gradient = CGGradient(colorsSpace: space, colors: [c, clear] as CFArray, locations: [0, 1]) else { continue }
+                cg.setAlpha(style.wash * (0.04 + rand.next() * 0.1))
+                cg.drawRadialGradient(gradient, startCenter: CGPoint(x: cx, y: cy), startRadius: 0, endCenter: CGPoint(x: cx, y: cy), endRadius: radius, options: [])
+            }
+
+            // Brush streaks along the long side.
+            let isVertical = h > w, streaks = Int(((isVertical ? w : h) / (u * 0.5)).rounded())
+            cg.setStrokeColor(color)
+            for _ in 0..<streaks {
+                cg.setLineWidth(u * (0.15 + rand.next() * 0.5))
+                cg.setAlpha(style.wash * (0.03 + rand.next() * 0.05))
+                let o = rand.next()
+                if isVertical {
+                    cg.move(to: CGPoint(x: x + o * w, y: y))
+                    cg.addLine(to: CGPoint(x: x + o * w + (rand.next() - 0.5) * u * 0.4, y: y + h))
+                } else {
+                    cg.move(to: CGPoint(x: x, y: y + o * h))
+                    cg.addLine(to: CGPoint(x: x + w, y: y + o * h + (rand.next() - 0.5) * u * 0.4))
+                }
+                cg.strokePath()
+            }
+            cg.restoreGState()
+            cg.setAlpha(1)
+        }
+
+        mutating func poly(_ points: [SIMD2<Double>]) {
+            let path = CGMutablePath()
+            path.addLines(between: points.map { CGPoint(x: $0.x * u, y: $0.y * u) })
+            path.closeSubpath()
+            cg.addPath(path)
+            cg.setFillColor(palette.background)
+            cg.fillPath()
+            for (i, a) in points.enumerated() {
+                let b = points[(i + 1) % points.count]
+                line(Line(x0: a.x, y0: a.y, x1: b.x, y1: b.y, weight: 0.8))
+            }
+        }
+
+        /// The rectangle's outline with hand-wavered edges.
+        private mutating func edgePath(_ x: Double, _ y: Double, _ w: Double, _ h: Double, jitter: Double, step: Double) -> CGPath {
+            let path = CGMutablePath()
+            let corners = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
+            for e in 0..<4 {
+                let (ax, ay) = corners[e], (bx, by) = corners[(e + 1) % 4]
+                let length = ((bx - ax) * (bx - ax) + (by - ay) * (by - ay)).squareRoot()
+                let n = max(2, Int((length / step).rounded(.up))), noise = Noise(&rand)
+                let nx = -(by - ay) / length, ny = (bx - ax) / length
+                for i in 0..<n {
+                    let t = Double(i) / Double(n), o = noise(t) * jitter
+                    let point = CGPoint(x: ax + (bx - ax) * t + nx * o, y: ay + (by - ay) * t + ny * o)
+                    e == 0 && i == 0 ? path.move(to: point) : path.addLine(to: point)
                 }
             }
-            guard clear else { continue }
-            let cell = cy * columns + cx
-            next.append(head[cell])
-            head[cell] = Int32(px.count)
-            px.append(x)
-            py.append(y)
-            emit(x, y, 0.85 + rand.next() * 0.3)
+            path.closeSubpath()
+            return path
         }
     }
 }
@@ -557,20 +559,23 @@ nonisolated extension CoverArt {
 // MARK: - View
 
 /// A generated cover, rendered off the main thread at the view's pixel size and cached. Shows the
-/// cover's field color until it's ready. Use through `ArtworkView(.generated(seed:))`.
+/// cover's paper until it's ready. Use through `ArtworkView(.generated(seed:caption:))`.
 struct GeneratedCover: View {
     @Environment(\.theme) private var theme
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) private var displayScale
     let seed: String
+    let caption: CoverArt.Caption
     @State private var rendered: (key: String, image: CGImage)?
 
     var body: some View {
         GeometryReader { proxy in
+            let dark = (theme.colorScheme ?? colorScheme) == .dark
             let pixels = Self.bucket(proxy.size.width * displayScale)
-            let key = "\(seed)@\(pixels)"
-            let image = rendered?.key == key ? rendered?.image : CoverArt.cached(seed: seed, pixels: pixels)
+            let key = "\(seed)@\(pixels)\(dark)|\(caption.hashValue)"
+            let image = rendered?.key == key ? rendered?.image : CoverArt.cached(seed: seed, caption: caption, pixels: pixels, dark: dark)
             ZStack {
-                CoverArt.background(seed: seed)
+                CoverArt.background(dark: dark)
                 if let image {
                     Image(decorative: image, scale: displayScale)
                         .resizable()
@@ -582,11 +587,11 @@ struct GeneratedCover: View {
                 guard pixels > 0 else { return }
                 // Keep a cache hit in state too: the cache can evict it later, and the task won't
                 // run again while the key stays the same.
-                if let hit = CoverArt.cached(seed: seed, pixels: pixels) {
+                if let hit = CoverArt.cached(seed: seed, caption: caption, pixels: pixels, dark: dark) {
                     rendered = (key, hit)
                     return
                 }
-                guard let image = await CoverArt.image(seed: seed, pixels: pixels, scale: displayScale) else { return }
+                guard let image = await CoverArt.image(seed: seed, caption: caption, pixels: pixels, scale: displayScale, dark: dark) else { return }
                 withAnimation(theme.motion.snappy) { rendered = (key, image) }
             }
         }
@@ -599,10 +604,12 @@ struct GeneratedCover: View {
 }
 
 #Preview {
-    LazyVGrid(columns: [GridItem(.adaptive(minimum: 110))]) {
-        ForEach(0..<12, id: \.self) { i in
-            ArtworkView(.generated(seed: CoverArt.seed(id: "preview-\(i)")))
+    ScrollView {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 110))]) {
+            ForEach(0..<12, id: \.self) { i in
+                ArtworkView(.generated(seed: CoverArt.seed(id: "preview-\(i)"), caption: .init(title: "Late Night", date: .now)))
+            }
         }
+        .padding()
     }
-    .padding()
 }

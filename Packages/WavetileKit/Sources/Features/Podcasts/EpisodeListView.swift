@@ -18,7 +18,6 @@ struct EpisodeListView: View {
                 LazyVStack(spacing: 0) {
                     ForEach(items) { item in
                         EpisodeRow(item: item)
-                        Divider().overlay(theme.palette.separator)
                     }
                 }
                 .padding(.horizontal, theme.spacing.screenInset)
@@ -58,52 +57,24 @@ struct EpisodeListView: View {
     }
 }
 
-/// Downloaded episodes grouped by show, with swipe-free removal from each row's menu.
-/// Shared by the Podcasts tab's Downloaded list and the Downloaded tab's Podcasts filter.
+/// Downloaded episodes, most recently downloaded first: one flat list of the same rows as
+/// Latest (art, date and show, title, play pill), as Apple Podcasts and Spotify list them.
+/// Removal is in each row's menu. Shared by the Podcasts tab's Downloaded list and the
+/// Downloaded tab's Podcasts filter.
 struct PodcastDownloadsList: View {
     @Environment(\.theme) private var theme
     let items: [EpisodeItem]
 
     var body: some View {
-        LazyVStack(alignment: .leading, spacing: theme.spacing.xl) {
-            ForEach(groups, id: \.show.id) { group in
-                VStack(alignment: .leading, spacing: 0) {
-                    NavigationLink(value: PodcastRoute.show(ShowRoute(group.show))) {
-                        HStack(spacing: theme.spacing.md) {
-                            ArtworkView(.unsized(group.show.artworkURL, maxPixelWidth: 120), cornerRadius: theme.radius.small)
-                                .frame(width: 32)
-                            Text(group.show.title)
-                                .font(theme.typography.sectionHeader)
-                                .foregroundStyle(theme.palette.textPrimary)
-                                .lineLimit(1)
-                            Spacer(minLength: 0)
-                        }
-                        .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(.isHeader)
-                    ForEach(group.items) { item in
-                        EpisodeRow(item: item, showsArtwork: false)
-                        Divider().overlay(theme.palette.separator)
-                    }
-                }
+        LazyVStack(spacing: 0) {
+            ForEach(items) { item in
+                EpisodeRow(item: item)
             }
         }
         .padding(.horizontal, theme.spacing.screenInset)
-        .padding(.vertical, theme.spacing.lg)
-    }
-
-    private var groups: [(show: ShowRecord, items: [EpisodeItem])] {
-        var order: [String] = []
-        var byShow: [String: (show: ShowRecord, items: [EpisodeItem])] = [:]
-        for item in items {
-            if byShow[item.show.id] == nil {
-                order.append(item.show.id)
-                byShow[item.show.id] = (item.show, [])
-            }
-            byShow[item.show.id]?.items.append(item)
-        }
-        return order.compactMap { byShow[$0] }
+        // With the first row's own top padding, one module under the filter or bar.
+        .padding(.top, theme.spacing.sm)
+        .padding(.bottom, theme.grid.tailSpace)
     }
 }
 
@@ -121,9 +92,9 @@ struct AddFeedSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: theme.spacing.lg) {
+            VStack(alignment: .leading, spacing: theme.grid.lines(1)) {
                 Text("Paste the show's RSS feed link. Private feeds (Patreon, Supercast and others) work too and stay on this device.")
-                    .font(theme.typography.itemSubtitle)
+                    .textStyle(.itemSubtitle)
                     .foregroundStyle(theme.palette.textSecondary)
                 TextField("https://example.com/feed.xml", text: $text)
                     .textContentType(.URL)
@@ -132,11 +103,11 @@ struct AddFeedSheet: View {
                     .autocorrectionDisabled()
                     .focused($focused)
                     .padding(theme.spacing.md)
-                    .background(theme.palette.surface, in: .rect(cornerRadius: 8))
+                    .background(theme.palette.surface, in: .rect(cornerRadius: theme.radius.field))
                     .onSubmit(add)
                 if let errorMessage {
                     Label(errorMessage, glyph: .warning)
-                        .font(theme.typography.caption)
+                        .textStyle(.caption)
                         .foregroundStyle(theme.palette.textSecondary)
                 }
                 PrimaryButton("Follow", isWorking: isWorking, action: add)
@@ -191,20 +162,18 @@ struct PodcastsIntroSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Podcasts, Next to Your Music")
-                .font(theme.typography.largeTitle)
+                .textStyle(.largeTitle)
                 .tracking(theme.typography.displayTracking)
-                .lineSpacing(theme.typography.titleLeading)
                 .foregroundStyle(theme.palette.textPrimary)
-                .padding(.top, theme.spacing.xxl)
-                .padding(.bottom, theme.spacing.xxl)
-            // Rows between hairlines, icons in their own column.
+                .padding(.top, theme.grid.sectionSpace)
+                .padding(.bottom, theme.grid.sectionSpace)
+            // Rows set apart by space alone, icons in their own column.
             VStack(alignment: .leading, spacing: 0) {
                 point(.search, "Find any show", "Search, browse the charts or paste a feed link.")
                 point(.address, "Straight from the source", "Episodes download from each publisher, who can see your IP address.")
                 point(.server, "Synced with Jellyfin", "Shows and progress follow you. Server admins can see what you follow.")
             }
-            .overlay(alignment: .bottom) { hairline }
-            Spacer(minLength: theme.spacing.xxl)
+            Spacer(minLength: theme.grid.sectionSpace)
             VStack(spacing: theme.spacing.sm) {
                 PrimaryButton("Find Shows") {
                     finish()
@@ -214,23 +183,19 @@ struct PodcastsIntroSheet: View {
                     finish()
                     onImport()
                 }
-                .font(theme.typography.body)
+                .textStyle(.body)
                 .foregroundStyle(theme.palette.accent)
-                .frame(maxWidth: .infinity, minHeight: 44)
+                .frame(maxWidth: .infinity, minHeight: theme.grid.minTapTarget)
                 Button("Not Now") { finish() }
-                    .font(theme.typography.body)
+                    .textStyle(.body)
                     .foregroundStyle(theme.palette.textSecondary)
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .frame(maxWidth: .infinity, minHeight: theme.grid.minTapTarget)
             }
         }
         .padding(.horizontal, theme.spacing.screenInset)
         .padding(.bottom, theme.spacing.lg)
         .background(theme.palette.background.ignoresSafeArea())
         .interactiveDismissDisabled()
-    }
-
-    private var hairline: some View {
-        Rectangle().fill(theme.palette.separator).frame(height: 1)
     }
 
     private func finish() {
@@ -242,21 +207,20 @@ struct PodcastsIntroSheet: View {
         HStack(alignment: .top, spacing: 0) {
             glyph.image
                 .foregroundStyle(theme.palette.accent)
-                .frame(width: theme.spacing.xxl, alignment: .leading)
+                .frame(width: theme.spacing.lg * 2, alignment: .leading)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: theme.spacing.xs) {
                 Text(title)
-                    .font(theme.typography.body)
+                    .textStyle(.body)
                     .foregroundStyle(theme.palette.textPrimary)
                 Text(message)
-                    .font(theme.typography.itemTitle)
+                    .textStyle(.itemTitle)
                     .foregroundStyle(theme.palette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
         .padding(.vertical, theme.spacing.lg)
-        .overlay(alignment: .top) { hairline }
         .accessibilityElement(children: .combine)
     }
 }

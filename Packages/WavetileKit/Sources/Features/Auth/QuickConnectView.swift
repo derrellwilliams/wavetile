@@ -8,10 +8,10 @@ struct QuickConnectView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: theme.spacing.xl) {
+            VStack(spacing: theme.grid.lines(1)) {
                 VStack(spacing: theme.spacing.sm) {
                     Text("Quick Connect")
-                        .font(theme.typography.title)
+                        .textStyle(.title)
                     Text("On a device that's already signed in, open **Settings → Quick Connect** and enter this code.")
                         .multilineTextAlignment(.center)
                         .foregroundStyle(theme.palette.textSecondary)
@@ -47,7 +47,7 @@ struct QuickConnectView: View {
         if let code = model.quickConnectCode {
             VStack(spacing: theme.spacing.md) {
                 Text(code)
-                    .font(theme.typography.code)
+                    .textStyle(.code)
                     .kerning(6)
                     .contentTransition(.numericText())
                     .textSelection(.enabled)
@@ -57,16 +57,16 @@ struct QuickConnectView: View {
                     Text("Waiting for approval…")
                         .foregroundStyle(theme.palette.textSecondary)
                 }
-                .font(theme.typography.itemSubtitle)
+                .textStyle(.itemSubtitle)
                 PrimaryButton("Copy Code") {
                     UIPasteboard.general.string = code
                 }
             }
-            .padding(theme.spacing.xl)
+            .padding(theme.spacing.lg)
             .frame(maxWidth: .infinity)
             .background(theme.palette.surface, in: .rect(cornerRadius: theme.radius.card))
         } else if model.errorMessage == nil {
-            LoadingMark(size: 48).padding(theme.spacing.xxl)
+            LoadingMark(size: 48).padding(theme.grid.sectionSpace) // grid-lint: allow (the code's height)
         }
     }
 }
