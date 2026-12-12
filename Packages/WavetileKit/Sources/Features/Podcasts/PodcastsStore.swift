@@ -439,11 +439,20 @@ final class PodcastsStore {
 
     /// After a sync (or on launch and return with sync off): marks played what the user stopped
     /// and didn't come back to (see `PodcastDatabase.finishAbandoned`), then removes played
-    /// downloads, including ones finished on another device.
+    /// downloads, including ones finished on another device. Only a playing episode is spared: a
+    /// paused one stays loaded in the player for as long as the app lives, so sparing it too kept
+    /// the episode you stopped near the end in Continue Listening indefinitely.
     private func tidyEpisodes() {
         guard isEnabled else { return }
         write {
-            let finished = try await self.database.finishAbandoned(except: self.player.current?.trackID)
+            let current = self.player.current
+            let playing = self.player.isPlaying ? current?.trackID : nil
+            let finished = try await self.database.finishAbandoned(except: playing)
+            // The paused episode keeps its place in the player: if its item has to reload, it
+            // starts where it was, not from the top as a played episode would.
+            if let current, current.isEpisode, playing == nil, finished.contains(current.trackID) {
+                self.pendingStart = (current.trackID, self.player.currentTime)
+            }
             if !finished.isEmpty { self.schedulePush() }
             await self.removePlayedDownloads()
         }
