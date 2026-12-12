@@ -340,6 +340,11 @@ final class PodcastsStore {
     /// Saves progress from the player; handles finishing (auto-delete) and sync.
     func episodeProgress(_ track: QueuedTrack, position: Double, duration: Double) {
         let id = track.trackID
+        // The place `tidyEpisodes` kept for a reload follows the listener (the save below lands
+        // later, after a reload has already read the row); within the last 30 s it's finished.
+        if pendingStart?.id == id {
+            pendingStart = position >= 5 && (duration <= 0 || position < duration - 30) ? (id, position) : nil
+        }
         write {
             let finished = try await self.database.savePosition(episodeID: id, position: position, duration: duration)
             // The 5 s ticks while playing only need to reach the server now and then; a pause,
@@ -369,6 +374,8 @@ final class PodcastsStore {
             finishedInPlayer = nil
             write { await self.removePlayedDownloads(only: [finished]) }
         }
+        // A kept start belongs to the item it was set for; once the player moves on it's stale.
+        if let pending = pendingStart, player.current?.trackID != pending.id { pendingStart = nil }
         guard let track = player.current, track.isEpisode else { return }
         let id = track.trackID
         player.podcastRate = Float(rate(forEpisode: id))
@@ -447,11 +454,16 @@ final class PodcastsStore {
         write {
             let current = self.player.current
             let playing = self.player.isPlaying ? current?.trackID : nil
+            let pausedAt = self.player.currentTime
             let finished = try await self.database.finishAbandoned(except: playing)
             // The paused episode keeps its place in the player: if its item has to reload, it
-            // starts where it was, not from the top as a played episode would.
-            if let current, current.isEpisode, playing == nil, finished.contains(current.trackID) {
-                self.pendingStart = (current.trackID, self.player.currentTime)
+            // starts where it was, not from the top as a played episode would. Its download goes
+            // when the player moves on, like one finished in the player. Only if it's still the
+            // paused one: the listener may have resumed it or played another during the write.
+            if let current, current.isEpisode, playing == nil, finished.contains(current.trackID),
+               self.player.current?.queueID == current.queueID, !self.player.isPlaying {
+                self.pendingStart = (current.trackID, pausedAt)
+                self.finishedInPlayer = current.trackID
             }
             if !finished.isEmpty { self.schedulePush() }
             await self.removePlayedDownloads()
