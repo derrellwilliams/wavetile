@@ -18,7 +18,18 @@ public struct ArtworkHero: View {
                 LinearGradient(stops: Self.fade.map { .init(color: theme.palette.background.opacity($0.opacity), location: $0.location) },
                                startPoint: .top, endPoint: .bottom)
             }
+            // While a zoom transition scales the page, the art's bottom edge lands between pixels and
+            // its antialiased last row lets a light line of the cover through the fade. A strip of the
+            // background straddling the edge hides it; below the edge it is background on background.
+            .overlay(alignment: .bottom) {
+                theme.palette.background
+                    .frame(height: Self.seamCover * 2)
+                    .offset(y: Self.seamCover)
+            }
     }
+
+    /// How far the cover strip reaches above and below the art's bottom edge.
+    private static let seamCover: CGFloat = 2
 
     private static let fade: [(location: CGFloat, opacity: Double)] = (0...10).map { step in
         let t = Double(step) / 10
