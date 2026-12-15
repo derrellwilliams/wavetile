@@ -17,8 +17,6 @@ public struct ArtworkSpotlight: View {
     private let overhang: CGFloat = 120
     /// Length of the fade; it starts just above the art's bottom edge.
     private let fade: CGFloat = 200
-    /// How far the cover strip reaches above and below the backdrop's bottom edge.
-    private let seamCover: CGFloat = 2
 
     /// `onFailure` runs when the art can't be loaded, so the caller can try another URL.
     public init(artwork: ArtworkSource, size: CGFloat? = nil, onFailure: (@MainActor @Sendable () -> Void)? = nil) {
@@ -63,14 +61,8 @@ public struct ArtworkSpotlight: View {
             )
             .frame(height: fade)
         }
-        // While a zoom transition scales the page, the backdrop's bottom edge lands between pixels
-        // and its antialiased last row lets a light line of the blurred art through the fade (most
-        // on light art). A strip of the background straddling the edge hides it, as in `ArtworkHero`.
-        .overlay(alignment: .bottom) {
-            theme.palette.background
-                .frame(height: seamCover * 2)
-                .offset(y: seamCover)
-        }
+        // Hides the light line the backdrop's bottom edge shows while a zoom lands (most on light art).
+        .overlay(alignment: .bottom) { SeamCover() }
         .accessibilityHidden(true)
     }
 

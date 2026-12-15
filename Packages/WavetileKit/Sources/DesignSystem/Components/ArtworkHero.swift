@@ -18,7 +18,9 @@ public struct ArtworkHero: View {
     public var body: some View {
         ArtworkView(artwork, cornerRadius: 0)
             .overlay { fadeOverlay }
-            .overlay(alignment: .bottom) { seamCoverStrip }
+            .overlay(alignment: .bottom) {
+                if fadesIntoPage { SeamCover() }
+            }
     }
 
     // Over the bottom 45%, eased (smoothstep) rather than linear: a linear fade shows a
@@ -30,22 +32,25 @@ public struct ArtworkHero: View {
         }
     }
 
-    // While a zoom transition scales the page, the art's bottom edge lands between pixels and
-    // its antialiased last row lets a light line of the cover through the fade. A strip of the
-    // background straddling the edge hides it; below the edge it is background on background.
-    @ViewBuilder private var seamCoverStrip: some View {
-        if fadesIntoPage {
-            theme.palette.background
-                .frame(height: Self.seamCover * 2)
-                .offset(y: Self.seamCover)
-        }
-    }
-
-    /// How far the cover strip reaches above and below the art's bottom edge.
-    private static let seamCover: CGFloat = 2
-
     private static let fade: [(location: CGFloat, opacity: Double)] = (0...10).map { step in
         let t = Double(step) / 10
         return (0.55 + 0.45 * t, t * t * (3 - 2 * t))
+    }
+}
+
+/// A strip of the page background straddling the bottom edge of a view that fades into the
+/// page (`ArtworkHero`, `ArtworkSpotlight`'s backdrop). While a zoom transition scales the page,
+/// that edge lands between pixels and its antialiased last row lets a light line of the art
+/// through the fade; the strip hides it, and below the edge it is background on background.
+/// Overlay it with `alignment: .bottom`.
+struct SeamCover: View {
+    @Environment(\.theme) private var theme
+    /// How far the strip reaches above and below the edge.
+    private let reach: CGFloat = 2
+
+    var body: some View {
+        theme.palette.background
+            .frame(height: reach * 2)
+            .offset(y: reach)
     }
 }
