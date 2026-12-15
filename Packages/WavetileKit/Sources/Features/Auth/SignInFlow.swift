@@ -6,7 +6,7 @@ struct SignInFlow: View {
     @ObserveInjection var inject
     @Environment(\.theme) private var theme
     @State private var model: SignInModel
-    @FocusState private var addressFocused: Bool
+    @State private var showsJellyfinIntro = false
 
     init(app: AppModel) {
         _model = State(initialValue: SignInModel(app: app))
@@ -25,7 +25,9 @@ struct SignInFlow: View {
                             .textStyle(.largeTitle)
                             .foregroundStyle(theme.palette.accent)
                             .tracking(theme.typography.displayTracking)
-                        Text("Enter the address you use to reach your server.")
+                        Text(model.isReauthenticating
+                            ? "Enter the address you use to reach your server."
+                            : "Wavetile plays music from your own Jellyfin server. Enter its address to start.")
                             .foregroundStyle(theme.palette.textSecondary)
                     }
                     .listRowBackground(Color.clear)
@@ -40,7 +42,6 @@ struct SignInFlow: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .submitLabel(.go)
-                        .focused($addressFocused)
                         .onSubmit { Task { await model.connect() } }
                 } header: {
                     Text("Server")
@@ -56,8 +57,15 @@ struct SignInFlow: View {
                     .disabled(model.addressText.isEmpty || model.isWorking)
                     .listRowInsets(.init())
                 }
-                Section {
-                    PrivacyPolicyLink()
+                // Someone signing in again already has a server.
+                if !model.isReauthenticating {
+                    Section {} footer: {
+                        Button("New to Jellyfin?") { showsJellyfinIntro = true }
+                            .buttonStyle(.text)
+                            .frame(maxWidth: .infinity)
+                            .listRowInsets(.init())
+                            .accessibilityHint("Explains what Jellyfin is and how to get a server")
+                    }
                 }
             }
             .themedBackground()
@@ -67,7 +75,7 @@ struct SignInFlow: View {
                 case .password: PasswordSignInView(model: model)
                 }
             }
-            .onAppear { addressFocused = true }
+            .sheet(isPresented: $showsJellyfinIntro) { JellyfinIntroSheet() }
         }
         .enableInjection()
     }
@@ -84,7 +92,8 @@ struct SignInFlow: View {
             case .insecureLocal:
                 Label("Unencrypted connection. OK on your home network or over Tailscale only.", glyph: .lockOpen)
             case nil:
-                EmptyView()
+                Text("At home, it may look like 192.168.1.5:8096.")
+                    .foregroundStyle(theme.palette.textSecondary)
             }
         }
     }

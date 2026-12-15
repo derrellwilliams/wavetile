@@ -15,6 +15,8 @@ final class SignInModel {
     private(set) var isWorking = false
     private(set) var quickConnectCode: String?
     var errorMessage: String?
+    /// Opened over a signed-in account whose session expired, not as the first screen.
+    let isReauthenticating: Bool
 
     private let app: AppModel
     private let authorizationID: UUID
@@ -25,6 +27,9 @@ final class SignInModel {
         self.authorizationID = app.authorizationID
         if case let .signedIn(current) = app.phase {
             addressText = current.session.serverURL.absoluteString
+            isReauthenticating = true
+        } else {
+            isReauthenticating = false
         }
     }
 
@@ -57,7 +62,12 @@ final class SignInModel {
             }
             if let lastError { throw lastError }
         } catch {
-            errorMessage = Self.message(for: error)
+            // Anything else here is a website or proxy answering in Jellyfin's place (a 404, a 502).
+            errorMessage = Self.message(
+                for: error,
+                isLocal: (try? ServerAddress(addressText))?.isLocalNetwork ?? false,
+                fallback: "No Jellyfin server answered at that address. Check it and try again."
+            )
         }
     }
 
@@ -109,7 +119,12 @@ final class SignInModel {
         try app.didSignIn(session, token: token)
     }
 
-    static func message(for error: any Error) -> String {
+    /// `isLocal`: the address is on the home network, where iOS's Local Network permission applies.
+    static func message(
+        for error: any Error,
+        isLocal: Bool = false,
+        fallback: String = "Sign in failed. Check your details and try again."
+    ) -> String {
         switch error {
         case AppModel.ReauthenticationError.wrongAccount:
             "Sign in to the same server and account to keep your downloads. To switch accounts, close this sheet and sign out in Settings."
@@ -122,9 +137,28 @@ final class SignInModel {
             "This server uses plain HTTP over the internet. Use an HTTPS address, or its .ts.net name on Tailscale."
         case let error as URLError where error.code == .appTransportSecurityRequiresSecureConnection:
             "This server uses plain HTTP over the internet. Use an HTTPS address."
-        case let error as URLError: error.localizedDescription
+        case let error as URLError: message(for: error, isLocal: isLocal)
         case is StorageUnavailable: "Wavetile couldn't set up your library. Free up some storage and try again."
-        default: "Sign in failed. Check your details and try again."
+        default: fallback
+        }
+    }
+
+    private static func message(for error: URLError, isLocal: Bool) -> String {
+        switch error.code {
+        // iOS also reports "offline" for a home address when Local Network access is off.
+        case .notConnectedToInternet where isLocal:
+            "Can't reach your home network. Check your Wi-Fi, and that Wavetile is on in Settings → Privacy & Security → Local Network."
+        case .notConnectedToInternet, .dataNotAllowed:
+            "Your iPhone is offline. Connect to the internet and try again."
+        case .cannotFindHost, .dnsLookupFailed:
+            "Can't find that address. Check the spelling."
+        case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate,
+             .serverCertificateNotYetValid, .serverCertificateHasUnknownRoot:
+            "Can't connect securely to that server. Check the address and the server's HTTPS certificate."
+        default:
+            isLocal
+                ? "Can't reach that server. Check that it's running and you're on the same Wi-Fi."
+                : "Can't reach that server. Check the address and that the server is running."
         }
     }
 }

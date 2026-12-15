@@ -131,7 +131,8 @@ public struct PrimaryButton: View {
                             .accessibilityHidden(true)
                     }
                     Text(title)
-                        .font(progress == nil ? nil : theme.typography.mono(.body))
+                        // Never nil: that falls back to the container's font (13pt in a form's footer).
+                        .font(progress == nil ? theme.typography.body : theme.typography.mono(.body))
                         // Shrinks a little rather than truncating in a crowded row or at large text sizes.
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)

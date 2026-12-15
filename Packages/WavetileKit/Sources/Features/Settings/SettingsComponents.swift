@@ -121,7 +121,8 @@ struct RateAppLink: View {
     }
 }
 
-/// Available before sign-in and from Settings without sending account details to the website.
+/// In Settings: App Review requires the policy to be easy to reach in the app (guideline 5.1.1).
+/// Opens without sending account details to the website.
 struct PrivacyPolicyLink: View {
     private static let url = URL(string: "https://wavetile.com/privacy")!
 
