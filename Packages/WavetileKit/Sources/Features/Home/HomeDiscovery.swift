@@ -92,10 +92,12 @@ struct WelcomeCard: View {
 struct PlaylistLink: View {
     @Environment(LibraryStore.self) private var store
     @Environment(DownloadsStore.self) private var downloads
+    @Environment(\.zoomNamespace) private var zoom
     let playlist: PlaylistRecord
 
     var body: some View {
-        NavigationLink(value: LibraryRoute.playlist(playlist)) {
+        let sourceID = "home-playlist-\(playlist.id)"
+        NavigationLink(value: LibraryRoute.playlist(playlist, sourceID: sourceID)) {
             AlbumTile(
                 title: playlist.name,
                 subtitle: "\(playlist.trackCount) song\(playlist.trackCount == 1 ? "" : "s")",
@@ -103,6 +105,7 @@ struct PlaylistLink: View {
                 subtitleIsMetadata: true,
                 isDownloaded: downloads.available.playlistIDs.contains(playlist.id)
             )
+            .zoomSource(sourceID, in: zoom)
         }
         .buttonStyle(.pressable)
         .offlineDimmed(available: downloads.available.playlistIDs.contains(playlist.id))
@@ -112,11 +115,13 @@ struct PlaylistLink: View {
 /// A download's tile for Home's offline Downloaded row: its art, name and kind.
 struct DownloadLink: View {
     @Environment(LibraryStore.self) private var store
+    @Environment(\.zoomNamespace) private var zoom
     let download: DownloadCollectionRecord
 
     var body: some View {
         NavigationLink(value: store.route(for: download)) {
             AlbumTile(title: download.name, subtitle: download.subtitle, artwork: store.artwork(for: download, maxPixelWidth: 480))
+                .zoomSource("downloaded-\(download.id)", in: zoom)
         }
         .buttonStyle(.pressable)
     }
@@ -126,10 +131,12 @@ struct DownloadLink: View {
 struct CollectionLink: View {
     @Environment(LibraryStore.self) private var store
     @Environment(DownloadsStore.self) private var downloads
+    @Environment(\.zoomNamespace) private var zoom
     let collection: CollectionRecord
 
     var body: some View {
-        NavigationLink(value: LibraryRoute.collection(collection)) {
+        let sourceID = "home-collection-\(collection.id)"
+        NavigationLink(value: LibraryRoute.collection(collection, sourceID: sourceID)) {
             AlbumTile(
                 title: collection.name,
                 subtitle: "\(collection.albumCount) album\(collection.albumCount == 1 ? "" : "s")",
@@ -137,6 +144,7 @@ struct CollectionLink: View {
                 subtitleIsMetadata: true,
                 isDownloaded: downloads.available.collectionIDs.contains(collection.id)
             )
+            .zoomSource(sourceID, in: zoom)
         }
         .buttonStyle(.pressable)
         .offlineDimmed(available: downloads.available.collectionIDs.contains(collection.id))

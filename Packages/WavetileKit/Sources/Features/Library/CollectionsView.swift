@@ -7,6 +7,7 @@ import SwiftUI
 struct CollectionsView: View {
     @ObserveInjection var inject
     @Environment(\.theme) private var theme
+    @Environment(\.zoomNamespace) private var zoom
     @Environment(LibraryStore.self) private var store
     @Environment(DownloadsStore.self) private var downloads
     @Environment(LibraryActions.self) private var actions
@@ -26,10 +27,12 @@ struct CollectionsView: View {
                 spacing: theme.grid.gutter
             ) {
                 ForEach(collections) { collection in
-                    NavigationLink(value: LibraryRoute.collection(collection)) {
+                    let sourceID = "library-collection-\(collection.id)"
+                    NavigationLink(value: LibraryRoute.collection(collection, sourceID: sourceID)) {
                         VStack(alignment: .leading, spacing: theme.spacing.xs) {
                             ArtworkView(store.cover(for: collection, maxPixelWidth: 480))
                                 .downloadMarked(downloads.available.collectionIDs.contains(collection.id))
+                                .zoomSource(sourceID, in: zoom)
                             Text(collection.name)
                                 .textStyle(.itemTitle)
                                 .foregroundStyle(theme.palette.textPrimary)

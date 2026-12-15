@@ -8,6 +8,7 @@ import SwiftUI
 struct PlaylistsView: View {
     @ObserveInjection var inject
     @Environment(\.theme) private var theme
+    @Environment(\.zoomNamespace) private var zoom
     @Environment(LibraryStore.self) private var store
     @Environment(DownloadsStore.self) private var downloads
     @Environment(LibraryActions.self) private var actions
@@ -27,10 +28,12 @@ struct PlaylistsView: View {
                 spacing: theme.grid.gutter
             ) {
                 ForEach(playlists) { playlist in
-                    NavigationLink(value: LibraryRoute.playlist(playlist)) {
+                    let sourceID = "library-playlist-\(playlist.id)"
+                    NavigationLink(value: LibraryRoute.playlist(playlist, sourceID: sourceID)) {
                         VStack(alignment: .leading, spacing: theme.spacing.xs) {
                             ArtworkView(store.cover(for: playlist, maxPixelWidth: 480))
                                 .downloadMarked(downloads.available.playlistIDs.contains(playlist.id))
+                                .zoomSource(sourceID, in: zoom)
                             Text(playlist.name)
                                 .textStyle(.itemTitle)
                                 .foregroundStyle(theme.palette.textPrimary)

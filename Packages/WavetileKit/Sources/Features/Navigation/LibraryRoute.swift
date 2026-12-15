@@ -8,8 +8,9 @@ enum LibraryRoute: Hashable {
     case album(AlbumRoute)
     case artist(id: String, name: String)
     case genre(String)
-    case playlist(PlaylistRecord)
-    case collection(CollectionRecord)
+    /// `sourceID` names the tile the page zooms out of (see `zoomSource`); nil is a plain push.
+    case playlist(PlaylistRecord, sourceID: String? = nil)
+    case collection(CollectionRecord, sourceID: String? = nil)
     case section(LibrarySection)
 }
 
@@ -33,7 +34,7 @@ enum LibrarySection: String, CaseIterable, Hashable {
 
 extension EnvironmentValues {
     /// The current navigation stack's namespace for zooming a page out of its artwork tile
-    /// (albums, episodes, shows).
+    /// (albums, playlists, collections, episodes, shows).
     @Entry var zoomNamespace: Namespace.ID?
     /// Pushes a route on the current tab's stack (for menus and sheets, which can't hold a NavigationLink).
     @Entry var pushLibraryRoute: (LibraryRoute) -> Void = { _ in }
@@ -76,10 +77,12 @@ private struct LibraryDestination: View {
             ArtistDetailView(artistID: id, name: name)
         case let .genre(genre):
             AlbumGridView(title: genre, source: .genre(genre))
-        case let .playlist(playlist):
+        case let .playlist(playlist, sourceID):
             PlaylistDetailView(playlist: playlist)
-        case let .collection(collection):
+                .zoomTransition(from: sourceID, in: zoom)
+        case let .collection(collection, sourceID):
             CollectionDetailView(collection: collection)
+                .zoomTransition(from: sourceID, in: zoom)
         case .section(.collections):
             CollectionsView()
         case .section(.favorites):

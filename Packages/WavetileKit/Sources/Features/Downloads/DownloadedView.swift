@@ -135,6 +135,7 @@ struct DownloadedView: View {
             // As an album tile: two sub-units under the art, then the text on its 20pt lines.
             VStack(alignment: .leading, spacing: 0) {
                 ArtworkView(library.artwork(for: item, maxPixelWidth: 480))
+                    .zoomSource("downloaded-\(collection.id)", in: zoom)
                     .overlay(alignment: .bottomTrailing) {
                         if item.status.isInProgress || item.status.paused > 0 {
                             Button { statusCollection = collection } label: {
@@ -194,11 +195,11 @@ extension LibraryStore {
         case .playlist:
             let playlist = (try? database.playlist(id: download.id))
                 ?? PlaylistRecord(id: download.id, name: download.name, imageTag: download.imageTag, trackCount: 0, durationMs: 0, generation: 0)
-            return .playlist(playlist)
+            return .playlist(playlist, sourceID: "downloaded-\(download.id)")
         case .collection:
             let record = (try? database.collection(id: download.id))
                 ?? CollectionRecord(id: download.id, name: download.name, sortName: download.name, imageTag: download.imageTag, albumCount: 0, generation: 0)
-            return .collection(record)
+            return .collection(record, sourceID: "downloaded-\(download.id)")
         case .favorites:
             return .section(.favorites)
         }
