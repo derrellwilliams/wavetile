@@ -10,6 +10,9 @@ The marketing site: static HTML/CSS/JS with no build step. Colors, fonts and ico
 
 Commits that don't touch `site/` skip the deploy (`ignoreCommand` in `vercel.json`).
 
+## Analytics
+Vercel Web Analytics: each page loads `/_vercel/insights/script.js`, so add the tag to new pages. Vercel's docs also show an inline `window.va` snippet; leave it out, because the CSP blocks inline scripts and only custom events need it. The script 404s in a local preview. Website only: the app has no analytics, and `privacy.html` says so.
+
 ## Preview locally
 ```sh
 python3 -m http.server -d site 8080   # then open http://localhost:8080
