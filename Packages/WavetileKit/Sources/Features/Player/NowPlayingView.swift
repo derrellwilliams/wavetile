@@ -24,9 +24,14 @@ struct NowPlayingView: View {
     /// The playing song's artist and album pages, when the library has them.
     @State private var songRoutes = SongRoutes()
     /// The content's natural height; the sheet is sized to it. Starts from the last height
-    /// measured, so the sheet opens at its size instead of opening tall and jumping down.
+    /// measured, kept across launches, so even the first open after launch starts at its size
+    /// instead of opening tall and settling down while the zoom lands.
     @State private var contentHeight: CGFloat = Self.lastHeight
-    @MainActor private static var lastHeight: CGFloat = 0
+    private static let lastHeightKey = "nowPlayingContentHeight"
+    private static var lastHeight: CGFloat {
+        get { CGFloat(UserDefaults.standard.double(forKey: lastHeightKey)) }
+        set { UserDefaults.standard.set(Double(newValue), forKey: lastHeightKey) }
+    }
 
     private var isEpisode: Bool { player.current?.isEpisode == true }
 
