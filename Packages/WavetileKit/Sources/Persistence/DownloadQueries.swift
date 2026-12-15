@@ -330,7 +330,9 @@ public extension LibraryDatabase {
                 let row = stats[collection.id]
                 return DownloadedCollection(
                     collection: collection, status: row.map(Self.status) ?? .none,
-                    bytes: row?["bytes"] ?? 0, isStale: stale.contains(collection.id)
+                    bytes: row?["bytes"] ?? 0, isStale: stale.contains(collection.id),
+                    playlist: collection.kind == .playlist ? try PlaylistRecord.fetchOne(db, key: collection.id) : nil,
+                    libraryCollection: collection.kind == .collection ? try CollectionRecord.fetchOne(db, key: collection.id) : nil
                 )
             }
         }

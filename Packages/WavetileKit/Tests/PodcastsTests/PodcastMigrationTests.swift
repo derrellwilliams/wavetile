@@ -61,6 +61,42 @@ struct PodcastMigrationTests {
         }
     }
 
+    /// 1.0.3's database (schema v6) with a doubly escaped feed title: v7 decodes it once, keeps
+    /// everything else, and drops the validators so the next refresh re-reads the feed.
+    @Test func upgradeFrom103DecodesEscapedTitlesAndKeepsListeningState() throws {
+        let path = tempPath()
+        var config = Configuration()
+        config.foreignKeysEnabled = true
+        let pool = try DatabasePool(path: path, configuration: config)
+        try PodcastDatabase.migrator.migrate(pool, upTo: "v6-recommendations")
+        try pool.write { db in
+            try db.execute(sql: """
+                INSERT INTO show (id, feedURL, title, author, summary, isSerial, followedAt, etag, lastModified, autoDownload)
+                VALUES ('s1', 'https://example.com/a.xml', 'Tom &amp; Jerry', 'A &amp; B', '', 0, '2026-10-01 00:00:00.000', 'e1', 'x', 1),
+                       ('s2', 'https://example.com/b.xml', 'Plain Show', 'Host', '', 0, '2026-10-01 00:00:00.000', 'e2', 'y', 0)
+                """)
+            for (id, show, title, position) in [("e1", "s1", "Cats &amp; Dogs", 1234.5), ("e2", "s2", "5 &lt; 6", 0.0)] {
+                try db.execute(sql: """
+                    INSERT INTO episode (id, showID, guid, title, summary, notesHTML, audioURL, position, playedAt, firstSeenAt)
+                    VALUES (?, ?, ?, ?, '', '', 'https://cdn.example.com/a.mp3', ?, NULL, '2026-10-02 00:00:00.000')
+                    """, arguments: [id, show, id, title, position])
+            }
+        }
+
+        let db = try PodcastDatabase(path: path)
+        try db.pool.read { db throws in
+            #expect(try String.fetchOne(db, sql: "SELECT title FROM show WHERE id = 's1'") == "Tom & Jerry")
+            #expect(try String.fetchOne(db, sql: "SELECT author FROM show WHERE id = 's1'") == "A & B")
+            #expect(try String.fetchOne(db, sql: "SELECT title FROM show WHERE id = 's2'") == "Plain Show", "clean titles are untouched")
+            #expect(try String.fetchOne(db, sql: "SELECT title FROM episode WHERE id = 'e1'") == "Cats & Dogs")
+            #expect(try String.fetchOne(db, sql: "SELECT title FROM episode WHERE id = 'e2'") == "5 < 6")
+            #expect(try Double.fetchOne(db, sql: "SELECT position FROM episode WHERE id = 'e1'") == 1234.5, "listening state survives")
+            #expect(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM show WHERE etag IS NOT NULL OR lastModified IS NOT NULL") == 0)
+            #expect(try Bool.fetchOne(db, sql: "SELECT autoDownload FROM show WHERE id = 's2'") == false)
+            #expect(try String.fetchOne(db, sql: "PRAGMA integrity_check") == "ok")
+        }
+    }
+
     @Test func upgradeFromV1AddsLaterTablesAndIndexes() throws {
         let path = tempPath()
         try makeV1Database(at: path)

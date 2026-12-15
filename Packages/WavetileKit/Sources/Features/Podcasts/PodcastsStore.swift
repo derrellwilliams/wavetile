@@ -454,7 +454,6 @@ final class PodcastsStore {
         write {
             let current = self.player.current
             let playing = self.player.isPlaying ? current?.trackID : nil
-            let pausedAt = self.player.currentTime
             let finished = try await self.database.finishAbandoned(except: playing)
             // The paused episode keeps its place in the player: if its item has to reload, it
             // starts where it was, not from the top as a played episode would. Its download goes
@@ -462,7 +461,8 @@ final class PodcastsStore {
             // paused one: the listener may have resumed it or played another during the write.
             if let current, current.isEpisode, playing == nil, finished.contains(current.trackID),
                self.player.current?.queueID == current.queueID, !self.player.isPlaying {
-                self.pendingStart = (current.trackID, pausedAt)
+                // Read after the write, so a scrub made while it ran is kept.
+                self.pendingStart = (current.trackID, self.player.currentTime)
                 self.finishedInPlayer = current.trackID
             }
             if !finished.isEmpty { self.schedulePush() }

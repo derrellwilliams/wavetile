@@ -109,5 +109,10 @@ public struct DownloadedCollection: Sendable, Equatable, Identifiable {
     /// An album the server moved or removed, whose download couldn't follow it (see
     /// `LibraryDatabase.isStaleAlbumDownload`). Its songs can't be listed or played.
     public var isStale = false
+    /// The library's own record for a downloaded playlist or collection that is still in the
+    /// library, read once with the observation so a tile's cover doesn't query the database from
+    /// its `body`. Nil for albums, Favorites and lists that left the library.
+    public var playlist: PlaylistRecord?
+    public var libraryCollection: CollectionRecord?
     public var id: String { collection.id }
 }

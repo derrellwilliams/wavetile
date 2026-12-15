@@ -134,7 +134,7 @@ struct DownloadedView: View {
         NavigationLink(value: library.route(for: collection)) {
             // As an album tile: two sub-units under the art, then the text on its 20pt lines.
             VStack(alignment: .leading, spacing: 0) {
-                ArtworkView(library.artwork(for: collection, maxPixelWidth: 480))
+                ArtworkView(library.artwork(for: item, maxPixelWidth: 480))
                     .overlay(alignment: .bottomTrailing) {
                         if item.status.isInProgress || item.status.paused > 0 {
                             Button { statusCollection = collection } label: {
@@ -207,6 +207,18 @@ extension LibraryStore {
     /// A download's art: an album's own, or the cover of a playlist, collection or Favorites
     /// (server art, or the generated one). Playlists and collections still in the library use
     /// their record, so the generated cover's caption (name and date) matches their own pages.
+    func artwork(for item: DownloadedCollection, maxPixelWidth: Int) -> ArtworkSource {
+        // The records came with the observation, so a render does no database read.
+        if item.collection.kind == .album {
+            return artwork(itemID: item.collection.id, tag: item.collection.imageTag, maxPixelWidth: maxPixelWidth)
+        }
+        if let playlist = item.playlist { return cover(for: playlist, maxPixelWidth: maxPixelWidth) }
+        if let collection = item.libraryCollection { return cover(for: collection, maxPixelWidth: maxPixelWidth) }
+        return cover(for: item.collection.id, tag: item.collection.imageTag, name: item.collection.name, maxPixelWidth: maxPixelWidth)
+    }
+
+    /// The same for a download without its observation row (Home's Downloaded shelf, which
+    /// reads a handful of tiles).
     func artwork(for download: DownloadCollectionRecord, maxPixelWidth: Int) -> ArtworkSource {
         switch download.kind {
         case .album:

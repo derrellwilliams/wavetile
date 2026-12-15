@@ -709,3 +709,21 @@ Results:
   - Paused at 5:44 of 5:44 and tapped Next: no sheet.
 
 Not checked: episode resume after a stop before load, a same-interface network change while HLS plays, and anything on a device.
+
+## 1.0.4 prep — December 15, 2026
+
+Code review (high) of everything since 1.0.3 (`c03112b..HEAD`): no blockers, six nits, all fixed (uncommitted): stale design-system gallery regenerated; an album removed from Recently Played no longer returns in Heavy Rotation; the Downloaded grid and Storage sheet read a playlist's or collection's record once with the downloads observation (`DownloadedCollection.playlist` / `.libraryCollection`), not from each tile's `body`; `rediscoverAlbums` and `spotlightArtists` added to the 50k-track perf suite; `tidyEpisodes` reads the paused position after its write; the "If 1.0.3 misbehaves" table in `LAUNCH.md` no longer cites a log line and a DELETE call that don't exist.
+
+Results:
+- Package tests: 258/258, no runtime warnings (`build/Logs/Test/Test-WavetileKit-Package-2026.12.15_10-09-58--0700.xcresult`). New upgrade tests start from 1.0.3's schema: library v9 to v11 (content, lists, downloads and search survive; v10 and v11 objects exist and are empty; the next launch resyncs) and podcasts v6 to v7 (escaped titles decoded once, listening state kept, validators dropped). They run in Debug, where `eraseDatabaseOnSchemaChange` is on; v10 and v11 only add, so it can't fire. The simulator's own install was already at v11, so no install-over of the shipped 1.0.3 binary was done.
+- Dependency advisories: all 10 pins in `Package.resolved` queried against OSV (SwiftURL by package and version, plus commit hashes; 20 queries, `api.osv.dev`): no advisories. GRDB 7.12.1, swift-nio 2.105.2. The queries came back empty without a known-vulnerable control query, so this is "nothing returned", not proof of coverage.
+- UI tests on iPhone 18 Pro Max: 18/21, no runtime warnings (`Test-Wavetile-2026.12.15_10-17-28--0700.xcresult`). Three accessibility audits failed, with the same results on a rerun of those three:
+  - `testAlbumAudit` (first album "Orbweaving"): "Text clipped" on the artist link ('Midwife & Vyva Melinkolya', 254 × 24 pt; `DetailSubtitle` in a `NavigationLink`, not changed since 1.0.3) and "Contrast failed" on the track number '1' (10 × 20 pt).
+  - `testHomeAudit`: "Contrast failed" on two Heavy Rotation titles, 'To Cy & Lee: Instrumentals, Vol. 1' and 'American Favorite Ballads, Vol. 1' (the ones truncated with an ellipsis).
+  - `testStorageSheetAudit`: "Text clipped" with no element, a sheet that wasn't failing on Dec 5.
+  - Assessment: the contrast failures are not real on the tokens: `textPrimary` #ECE4D2 and `textSecondary` #989388 on #1A1A1A are about 13:1 and 5.7:1 (AA is 4.5:1), and the element screenshots show them readable. All three failures are in categories already recorded (clipped one-line text; contrast the audit can't explain), but on different elements than Dec 5, when the first album and Home's shelves were other ones, so they may depend on the simulator library and not on the code. **Not confirmed against 1.0.3's code** (that would need the old build on the same simulator data, and its Debug build could erase the v11 database), so whether any of the three is a 1.0.4 regression is open. Device check: Light theme and the largest text sizes on Home, an album page and the Storage sheet.
+
+Light theme at the largest accessibility text size (AX5, `-themeID light`, simulator, Dec 15; Debug build):
+- Home (with `-gridOverlay`): readable; section titles and Recently Played fit. The Heavy Rotation tile titles wrap mid-word ("America / n Favori…", "To Cy & / Lee: I…"). This is a likely source of the Home audit reports on the truncated Heavy Rotation titles; I did not check whether it also happens on 1.0.3. Not fixed.
+- Album page (Orbweaving): title, artist, year and length, Play and Shuffle all wrap cleanly with no clipping. The track list was below the fold and not checked.
+- Not checked: Now Playing, Downloaded, Storage in Light at this size; anything on a device.

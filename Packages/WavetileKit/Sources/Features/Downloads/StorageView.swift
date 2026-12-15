@@ -59,7 +59,7 @@ struct StorageView: View {
                                 title: item.collection.name,
                                 subtitle: item.collection.subtitle,
                                 detail: item.bytes > 0 ? Self.size(item.bytes) : "Pending",
-                                artwork: library.artwork(for: item.collection, maxPixelWidth: 120),
+                                artwork: library.artwork(for: item, maxPixelWidth: 120),
                                 tag: "m:\(item.collection.id)"
                             ) { downloads.remove(collectionID: item.collection.id) }
                         }

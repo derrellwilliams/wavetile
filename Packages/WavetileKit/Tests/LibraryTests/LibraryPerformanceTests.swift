@@ -71,6 +71,10 @@ struct LibraryPerformanceTests {
         try measure("recently played albums", budget: .milliseconds(100)) { _ = try db.recentlyPlayedAlbums() }
         try measure("most played albums", budget: .milliseconds(100)) { _ = try db.mostPlayedAlbums() }
         try measure("recently added albums", budget: .milliseconds(20)) { _ = try db.recentlyAddedAlbums() }
+        // Home reads these on the main thread at launch and on every pull to refresh.
+        let monthAgo = Date.now.addingTimeInterval(-30 * 86_400)
+        try measure("rediscover albums", budget: .milliseconds(100)) { _ = try db.rediscoverAlbums(before: monthAgo) }
+        try measure("spotlight artists", budget: .milliseconds(100)) { _ = try db.spotlightArtists(limit: 3) }
     }
 
     @Test func browseQueriesAreFast() async throws {

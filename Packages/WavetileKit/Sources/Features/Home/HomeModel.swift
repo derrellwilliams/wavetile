@@ -147,7 +147,9 @@ final class HomeModel {
         }
         let recents = shelves.first { $0.kind == .recentlyPlayed }?.albums ?? []
         let shown = Set(recents.prefix(Self.recentsLayout(count: recents.count).count).map(\.id))
-        let heavy = mostPlayedAll.filter { !shown.contains($0.id) }
+        // Not anything the listener removed from Recently Played either: Remove shouldn't just move
+        // an album to the next shelf.
+        let heavy = mostPlayedAll.filter { !shown.contains($0.id) && !hiddenRecents.contains($0.id) }
         shelves.removeAll { $0.kind == .mostPlayed }
         guard !heavy.isEmpty else { return }
         let after = shelves.firstIndex { $0.kind == .recentlyPlayed }.map { $0 + 1 } ?? 0
