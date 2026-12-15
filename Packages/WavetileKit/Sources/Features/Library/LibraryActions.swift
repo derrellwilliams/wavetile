@@ -175,6 +175,7 @@ private struct ConfirmationBanner: View {
     @Environment(\.theme) private var theme
     let confirmation: LibraryActions.Confirmation
     let dismiss: () -> Void
+    @State private var drag: CGSize = .zero
 
     var body: some View {
         HStack(spacing: theme.spacing.lg) {
@@ -197,7 +198,24 @@ private struct ConfirmationBanner: View {
         .glassEffect(.regular, in: .rect(cornerRadius: theme.radius.card))
         .padding(.horizontal, theme.spacing.screenInset)
         .padding(.top, theme.spacing.sm)
-        .allowsHitTesting(confirmation.undo != nil)
+        .offset(drag)
+        .opacity(1 - min(hypot(drag.width, drag.height) / 200, 0.6))
+        // Swipe up or to either side to dismiss; it follows the finger and springs back if let go early.
+        .gesture(
+            DragGesture(minimumDistance: 8)
+                .onChanged { value in
+                    drag = CGSize(width: value.translation.width, height: min(value.translation.height, 0))
+                }
+                .onEnded { value in
+                    let sideways = abs(value.translation.width) > 60 || abs(value.predictedEndTranslation.width) > 150
+                    let up = value.translation.height < -24 || value.predictedEndTranslation.height < -80
+                    if sideways || up {
+                        dismiss()
+                    } else {
+                        withAnimation(theme.motion.snappy) { drag = .zero }
+                    }
+                }
+        )
         // Announced when shown instead, unless it holds a button VoiceOver needs to reach.
         .accessibilityHidden(confirmation.undo == nil)
     }
