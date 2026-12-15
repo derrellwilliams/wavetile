@@ -45,6 +45,10 @@ public struct AlbumTile: View {
                 .accessibilityIdentifier("albumTile")
         }
         .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
+        // A tile is a fixed number of grid columns, so at the accessibility sizes a caption breaks
+        // mid-word ("America / n"). Captions stop growing at the largest regular size; the lines
+        // above still allow three, and everything else on screen keeps scaling.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityElement(children: .combine)
         .accessibilityValue(isDownloaded ? "Downloaded" : "")
         // Lets UI tests recognize tiles (single-line titles truncate by design at normal sizes).
