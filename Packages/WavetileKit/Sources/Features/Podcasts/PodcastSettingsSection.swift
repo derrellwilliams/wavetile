@@ -55,9 +55,9 @@ struct PodcastSettingsView: View {
                 Section("Downloads") {
                     Picker(selection: $podcasts.autoDownloadCount) {
                         Text("Off").tag(0)
-                        Text("Latest Episode").tag(1)
-                        Text("Latest 3 Episodes").tag(3)
-                        Text("Latest 5 Episodes").tag(5)
+                        Text("1 Episode").tag(1)
+                        Text("3 Episodes").tag(3)
+                        Text("5 Episodes").tag(5)
                     } label: {
                         Label("Auto-Download", glyph: .download)
                     }
