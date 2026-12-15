@@ -108,14 +108,14 @@ function mountCube(host) {
   return host.querySelector("path");
 }
 
-// Marquee: slides left one set of screens every 84 s (the CSS fallback's pace) and wraps
+// Marquee: slides left one set of screens every 120 s (the CSS fallback's pace) and wraps
 // seamlessly. It eases up to speed and back to a stop over 0.4 s, and holds wherever it stopped.
 function marqueeStep(track, active) {
   let progress = 0, speed = 0;
   return (dt) => {
     const on = active();
     speed = on ? Math.min(1, speed + dt / 0.4) : Math.max(0, speed - dt / 0.4);
-    progress = (progress + smooth(speed) * dt / 84) % 1;
+    progress = (progress + smooth(speed) * dt / 120) % 1;
     track.style.transform = `translateX(${(-50 * progress).toFixed(4)}%)`;
     return on || speed > 0;
   };

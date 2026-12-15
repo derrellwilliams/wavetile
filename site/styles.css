@@ -194,7 +194,7 @@ button.button { appearance: none; border: 0; cursor: pointer; }
 /* Screens: a slow marquee that loops. Spacing is margin on each image (not gap), so one
    set is exactly half the track and translating -50% lands back on the start. */
 .screens { overflow: hidden; padding: clamp(32px, 2.9vw, 56px) 0 clamp(40px, 4.4vw, 56px); padding-left: calc(var(--frame) + 16px); }
-.marquee { display: flex; width: max-content; animation: marquee 84s linear infinite; }
+.marquee { display: flex; width: max-content; animation: marquee 120s linear infinite; }
 .marquee__copy { display: contents; }
 /* With a mouse, main.js runs the marquee only while the pointer is over it. */
 /* A simple phone: dark bezel, rounded corners, a Dynamic Island over the status bar. */
