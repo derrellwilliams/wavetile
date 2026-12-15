@@ -147,7 +147,7 @@ struct PlaylistDetailView: View {
         ScrollView {
             VStack(spacing: theme.grid.lines(1)) {
                 VStack(spacing: theme.spacing.md) {
-                    ArtworkHero(artwork: store.cover(for: playlist, maxPixelWidth: 1320), fadesIntoPage: false)
+                    ArtworkHero(artwork: store.cover(for: playlist, maxPixelWidth: 1320), fadesIntoPage: playlist.imageTag != nil)
                     DetailHeader(playlist.name, metadata: "\(playlist.trackCount) songs · \(Duration.milliseconds(playlist.durationMs).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated)))")
                 }
 

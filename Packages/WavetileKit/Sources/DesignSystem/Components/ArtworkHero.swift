@@ -8,7 +8,8 @@ public struct ArtworkHero: View {
     private let fadesIntoPage: Bool
 
     /// `fadesIntoPage: false` shows the art whole, ending on its own edge. Playlists and
-    /// collections use it: their generated covers carry a caption along the bottom.
+    /// collections without a picture of their own use it: their generated covers carry a
+    /// caption along the bottom.
     public init(artwork: ArtworkSource, fadesIntoPage: Bool = true) {
         self.artwork = artwork
         self.fadesIntoPage = fadesIntoPage
@@ -16,30 +17,28 @@ public struct ArtworkHero: View {
 
     public var body: some View {
         ArtworkView(artwork, cornerRadius: 0)
-            .overlay {
-                if fadesIntoPage { fadeOverlay }
-            }
-            .overlay(alignment: .bottom) {
-                if fadesIntoPage { seamCoverStrip }
-            }
+            .overlay { fadeOverlay }
+            .overlay(alignment: .bottom) { seamCoverStrip }
     }
 
-    private var fadeOverlay: some View {
-        Group {
-                // Over the bottom 45%, eased (smoothstep) rather than linear: a linear fade shows a
-                // line where it starts, most on light art.
-                LinearGradient(stops: Self.fade.map { .init(color: theme.palette.background.opacity($0.opacity), location: $0.location) },
-                               startPoint: .top, endPoint: .bottom)
+    // Over the bottom 45%, eased (smoothstep) rather than linear: a linear fade shows a
+    // line where it starts, most on light art.
+    @ViewBuilder private var fadeOverlay: some View {
+        if fadesIntoPage {
+            LinearGradient(stops: Self.fade.map { .init(color: theme.palette.background.opacity($0.opacity), location: $0.location) },
+                           startPoint: .top, endPoint: .bottom)
         }
     }
 
     // While a zoom transition scales the page, the art's bottom edge lands between pixels and
     // its antialiased last row lets a light line of the cover through the fade. A strip of the
     // background straddling the edge hides it; below the edge it is background on background.
-    private var seamCoverStrip: some View {
-        theme.palette.background
-            .frame(height: Self.seamCover * 2)
-            .offset(y: Self.seamCover)
+    @ViewBuilder private var seamCoverStrip: some View {
+        if fadesIntoPage {
+            theme.palette.background
+                .frame(height: Self.seamCover * 2)
+                .offset(y: Self.seamCover)
+        }
     }
 
     /// How far the cover strip reaches above and below the art's bottom edge.
