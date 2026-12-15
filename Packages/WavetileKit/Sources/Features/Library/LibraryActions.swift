@@ -154,6 +154,8 @@ private struct LibraryActionSheets: ViewModifier {
             .overlay(alignment: .top) {
                 if let confirmation = actions.confirmation {
                     ConfirmationBanner(confirmation: confirmation, dismiss: actions.dismissConfirmation)
+                        // A replacement banner starts with no leftover drag offset.
+                        .id(confirmation.id)
                         .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
                 }
             }
@@ -200,6 +202,8 @@ private struct ConfirmationBanner: View {
         .padding(.top, theme.spacing.sm)
         .offset(drag)
         .opacity(1 - min(hypot(drag.width, drag.height) / 200, 0.6))
+        // A tap dismisses too, so touching it never feels dead; a banner with Undo keeps its button.
+        .onTapGesture { if confirmation.undo == nil { dismiss() } }
         // Swipe up or to either side to dismiss; it follows the finger and springs back if let go early.
         .gesture(
             DragGesture(minimumDistance: 8)
