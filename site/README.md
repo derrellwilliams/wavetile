@@ -21,4 +21,4 @@ Clean URLs (`/privacy`) only work on Vercel. Locally, use `/privacy.html`.
 Follow the canonical [launch-day checklist](../docs/LAUNCH.md#launch-day--after-the-app-store-listing-is-live) for the App Store badge, Smart App Banner, QR code, structured data and sitemap updates. Track completion there.
 
 ## Screenshots
-`assets/screens/*.webp` are 924×2000 phone captures. Before launch, replace these with captures from a demo library with licensed or public-domain artwork (see `docs/LAUNCH.md`).
+`assets/screens/*.webp` are 924×2000 phone captures, ten of them in the home page marquee (made from the 1206×2622 App Store set in `docs/app-store-screenshots/`; the marquee takes 12 s per screen, so change its 120 s in `styles.css` and `main.js` together when the count changes). Before launch, replace these with captures from a demo library with licensed or public-domain artwork (see `docs/LAUNCH.md`).
