@@ -11,3 +11,6 @@ scratch/Screenshots/
 .claude/scheduled_tasks.lock
 .claude/settings.local.json
 scratch/app-store-assets/*.png
+
+# Local only: ASO/SEO notes
+docs/search-optimization.md
