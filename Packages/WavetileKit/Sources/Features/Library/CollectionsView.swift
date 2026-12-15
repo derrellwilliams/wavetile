@@ -140,7 +140,7 @@ struct CollectionDetailView: View {
         ScrollView {
             VStack(spacing: 0) {
                 VStack(spacing: theme.spacing.md) {
-                    ArtworkHero(artwork: store.cover(for: collection, maxPixelWidth: 1320))
+                    ArtworkHero(artwork: store.cover(for: collection, maxPixelWidth: 1320), fadesIntoPage: false)
                     DetailHeader(collection.name, metadata: "\(collection.albumCount) album\(collection.albumCount == 1 ? "" : "s")")
                 }
                 if loaded, albums.isEmpty {
