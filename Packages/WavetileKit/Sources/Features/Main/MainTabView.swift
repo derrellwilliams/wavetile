@@ -336,8 +336,7 @@ private struct BarWave: View {
 }
 
 /// Profile button at top left, a tinted circle like every other bar button. With a profile
-/// picture on the server, the picture replaces the icon, on the same circle (flat where the
-/// bar's icons are flat).
+/// picture on the server, the picture replaces the icon, on the same circle.
 struct ProfileButton: View {
     @Environment(\.theme) private var theme
     @Environment(\.openProfile) private var openProfile
@@ -406,7 +405,6 @@ enum TintedBar {
 
 /// Sizes an item `width` wide and gives it its glass (or, on iOS 26, its tinted fill).
 private struct BarButtonShape<S: Shape>: ViewModifier {
-    @Environment(\.barIconsFlat) private var flat
     let shape: S
     let width: CGFloat
     var isOn = true
@@ -416,9 +414,7 @@ private struct BarButtonShape<S: Shape>: ViewModifier {
             let sized = content
                 .frame(width: width, height: TintedBar.size)
                 .contentShape(shape)
-            if flat {
-                sized
-            } else if TintedBar.drawsGlass {
+            if TintedBar.drawsGlass {
                 sized.glassEffect(.regular.interactive(), in: shape)
             } else {
                 sized.background { TintedBarFill(shape: shape) }
@@ -808,8 +804,6 @@ extension EnvironmentValues {
     @Entry var openNowPlaying: () -> Void = {}
     /// A `TintedBarIcon` inside a shared tinted capsule draws no circle of its own.
     @Entry var barIconInGroup = false
-    /// Bar icons drawn flat on the page background, with no glass or tinted fill (Home's bar).
-    @Entry var barIconsFlat = false
 }
 
 extension View {
@@ -854,7 +848,6 @@ private struct TabRootChrome<Trailing: View>: ViewModifier {
                 // Bar buttons (see `TintedBarIcon`).
                 ToolbarItem(placement: .topBarLeading) {
                     ProfileButton()
-                        .environment(\.barIconsFlat, showsWave)
                 }
                 .sharedBackgroundVisibility(TintedBar.glass)
                 // The wave, centered in Home's bar.
