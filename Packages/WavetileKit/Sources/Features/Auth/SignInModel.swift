@@ -38,11 +38,13 @@ final class SignInModel {
     }
 
     func connect() async {
+        // Go on the keyboard still submits while Continue is disabled.
+        guard !isWorking else { return }
         errorMessage = nil
         isWorking = true
         defer { isWorking = false }
         do {
-            var lastError: (any Error)?
+            var connectionError: URLError?
             for address in try ServerAddress.candidates(for: addressText) {
                 do {
                     let info = try await app.auth.validate(address)
@@ -57,15 +59,16 @@ final class SignInModel {
                     path = [info.isQuickConnectEnabled ? .quickConnect : .password]
                     return
                 } catch let error as URLError {
-                    lastError = error  // Wrong scheme/port shows up as a transport error; try the next one.
+                    // Wrong scheme/port shows up as a transport error; try the next one.
+                    connectionError = Self.moreTelling(connectionError, error)
                 }
             }
-            if let lastError { throw lastError }
+            if let connectionError { throw connectionError }
         } catch {
-            // Anything else here is a website or proxy answering in Jellyfin's place (a 404, a 502).
+            // The fallback is for a website answering in Jellyfin's place (a 404).
             errorMessage = Self.message(
                 for: error,
-                isLocal: (try? ServerAddress(addressText))?.isLocalNetwork ?? false,
+                address: try? ServerAddress(addressText),
                 fallback: "No Jellyfin server answered at that address. Check it and try again."
             )
         }
@@ -89,7 +92,7 @@ final class SignInModel {
                 }
             } catch is CancellationError {
             } catch {
-                errorMessage = Self.message(for: error)
+                errorMessage = Self.message(for: error, address: server.address)
             }
         }
     }
@@ -100,7 +103,7 @@ final class SignInModel {
     }
 
     func signIn(username: String, password: String) async {
-        guard let server else { return }
+        guard let server, !isWorking else { return }
         errorMessage = nil
         isWorking = true
         defer { isWorking = false }
@@ -109,7 +112,7 @@ final class SignInModel {
             try Task.checkCancellation()
             try completeSignIn(session, token: token)
         } catch {
-            errorMessage = Self.message(for: error)
+            errorMessage = Self.message(for: error, address: server.address)
         }
     }
 
@@ -119,10 +122,25 @@ final class SignInModel {
         try app.didSignIn(session, token: token)
     }
 
-    /// `isLocal`: the address is on the home network, where iOS's Local Network permission applies.
+    /// Of two failed attempts at one address (HTTPS and HTTP), the error worth showing: a bad
+    /// certificate means a server is there, whatever the other attempt ran into.
+    static func moreTelling(_ first: URLError?, _ second: URLError) -> URLError {
+        guard let first, isCertificateError(first) else { return second }
+        return first
+    }
+
+    private static func isCertificateError(_ error: URLError) -> Bool {
+        switch error.code {
+        case .serverCertificateUntrusted, .serverCertificateHasBadDate,
+             .serverCertificateNotYetValid, .serverCertificateHasUnknownRoot: true
+        default: false
+        }
+    }
+
+    /// `address` picks the advice for a failed connection: home network, Tailscale or internet.
     static func message(
         for error: any Error,
-        isLocal: Bool = false,
+        address: ServerAddress? = nil,
         fallback: String = "Sign in failed. Check your details and try again."
     ) -> String {
         switch error {
@@ -137,28 +155,36 @@ final class SignInModel {
             "This server uses plain HTTP over the internet. Use an HTTPS address, or its .ts.net name on Tailscale."
         case let error as URLError where error.code == .appTransportSecurityRequiresSecureConnection:
             "This server uses plain HTTP over the internet. Use an HTTPS address."
-        case let error as URLError: message(for: error, isLocal: isLocal)
+        case let error as URLError: connectionMessage(for: error, address: address)
         case is StorageUnavailable: "Wavetile couldn't set up your library. Free up some storage and try again."
+        case _ where AuthService.isServerUnavailable(error):
+            "The server answered but isn't ready. Try again in a minute."
         default: fallback
         }
     }
 
-    private static func message(for error: URLError, isLocal: Bool) -> String {
+    private static func connectionMessage(for error: URLError, address: ServerAddress?) -> String {
+        let isTailscale = address?.isTailscale ?? false
+        // Tailscale names count as local for security, but the same Wi-Fi doesn't help them.
+        let isHome = !isTailscale && address?.isLocalNetwork ?? false
+        if isCertificateError(error) || error.code == .secureConnectionFailed {
+            return "Can't connect securely to that server. Check the address and the server's HTTPS certificate."
+        }
         switch error.code {
         // iOS also reports "offline" for a home address when Local Network access is off.
-        case .notConnectedToInternet where isLocal:
-            "Can't reach your home network. Check your Wi-Fi, and that Wavetile is on in Settings → Privacy & Security → Local Network."
+        case .notConnectedToInternet where isHome:
+            return "Can't reach your home network. Check your Wi-Fi, and that Wavetile is on in Settings → Privacy & Security → Local Network."
         case .notConnectedToInternet, .dataNotAllowed:
-            "Your iPhone is offline. Connect to the internet and try again."
+            return "Your iPhone is offline. Connect to the internet and try again."
+        // Home and Tailscale names only resolve on their own network, so a correct one fails away from it.
         case .cannotFindHost, .dnsLookupFailed:
-            "Can't find that address. Check the spelling."
-        case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate,
-             .serverCertificateNotYetValid, .serverCertificateHasUnknownRoot:
-            "Can't connect securely to that server. Check the address and the server's HTTPS certificate."
+            if isTailscale { return "Can't find that server. Check that Tailscale is connected, then the spelling." }
+            if isHome { return "Can't find that server. Check that you're on its Wi-Fi, then the spelling." }
+            return "Can't find that address. Check the spelling."
         default:
-            isLocal
-                ? "Can't reach that server. Check that it's running and you're on the same Wi-Fi."
-                : "Can't reach that server. Check the address and that the server is running."
+            if isTailscale { return "Can't reach that server. Check that it's running and Tailscale is connected." }
+            if isHome { return "Can't reach that server. Check that it's running and you're on the same Wi-Fi." }
+            return "Can't reach that server. Check the address and that the server is running."
         }
     }
 }

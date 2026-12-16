@@ -43,9 +43,10 @@ public enum Lockup {
     static let cubeY: CGFloat = -105.5
     /// The word's baseline.
     static let wordY: CGFloat = -10
-    /// The wave's baseline; wave.svg at its own size.
+    /// The wave's baseline.
     static let waveY: CGFloat = 53.9
-    static let waveWidth: CGFloat = 92
+    /// wave.svg at its own size; also under the sign-in headline.
+    public static let waveWidth: CGFloat = 92
 
     static func drawWord(in canvas: inout GraphicsContext, center: CGPoint, color: Color) {
         canvas.fill(word.offsetBy(dx: center.x, dy: center.y + wordY), with: .color(color))

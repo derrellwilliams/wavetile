@@ -281,6 +281,8 @@ public struct Theme: Sendable, Identifiable, Hashable {
         public var tail: CGFloat = 3
         /// The smallest tap target (HIG), 11 sub-units.
         public var minTapTarget: CGFloat = 44
+        /// The sign-in screens' fields and buttons, 14 sub-units: taller than a row's controls.
+        public var formControl: CGFloat = 56
         /// Longest line of running text, in characters (about 10 words). On iPhone in portrait the
         /// content width is shorter than this, so it binds only on wider windows.
         public var readingMeasure: CGFloat = 66

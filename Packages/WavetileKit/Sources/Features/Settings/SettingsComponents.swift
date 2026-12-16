@@ -121,14 +121,21 @@ struct RateAppLink: View {
     }
 }
 
-/// In Settings: App Review requires the policy to be easy to reach in the app (guideline 5.1.1).
-/// Opens without sending account details to the website.
+/// Available before sign-in (as text) and from Settings (with its icon). Opens without sending account details to the website.
 struct PrivacyPolicyLink: View {
+    @Environment(\.theme) private var theme
     private static let url = URL(string: "https://wavetile.com/privacy")!
+    var showsIcon = true
 
     var body: some View {
         Link(destination: Self.url) {
-            Label("Privacy Policy", glyph: .lock)
+            if showsIcon {
+                Label("Privacy Policy", glyph: .lock)
+            } else {
+                Text("Privacy Policy")
+                    .frame(minHeight: theme.grid.minTapTarget)
+                    .contentShape(.rect)
+            }
         }
         .accessibilityHint("Opens the Wavetile privacy policy in your browser")
     }

@@ -1,4 +1,5 @@
 import Foundation
+import Get
 @_exported import JellyfinAPI
 
 /// Server validation and sign-in (Quick Connect or username/password).
@@ -32,6 +33,12 @@ public struct AuthService: Sendable {
         case missingUser
         /// Plain HTTP to a host outside the local network would send the password and token in cleartext.
         case insecureTransport
+    }
+
+    /// The server, or a proxy in front of it, answered with a 5xx: it's there, but starting up or failing.
+    public static func isServerUnavailable(_ error: any Error) -> Bool {
+        if case let APIError.unacceptableStatusCode(code) = error { return (500...599).contains(code) }
+        return false
     }
 
     public enum QuickConnectEvent: Sendable, Equatable {

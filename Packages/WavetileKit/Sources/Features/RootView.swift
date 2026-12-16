@@ -12,6 +12,10 @@ public struct RootView: View {
     /// False from the moment the splash starts to fade: touches and VoiceOver go to the app, not
     /// to the splash still fading out over it.
     @State private var splashCovers = true
+    #if DEBUG
+    /// The stand-in app behind `-showSignIn`.
+    @State private var signInStandIn = DebugFlags.showSignIn ? AppModel.preview(signedIn: false) : nil
+    #endif
 
     public init(app: AppModel) {
         self.app = app
@@ -19,17 +23,15 @@ public struct RootView: View {
 
     public var body: some View {
         Group {
-            switch app.phase {
-            case .launching:
-                Color.clear
-            case .signedOut:
-                SignInFlow(app: app)
-                    .transition(.opacity)
-            case let .signedIn(signedIn):
-                MainTabView(app: app, signedIn: signedIn)
-                    .id(signedIn.session)
-                    .transition(.opacity)
+            #if DEBUG
+            if let signInStandIn {
+                SignInFlow(app: signInStandIn)
+            } else {
+                content
             }
+            #else
+            content
+            #endif
         }
         .safeAreaInset(edge: .top) {
             if app.needsReauthentication {
@@ -75,6 +77,20 @@ public struct RootView: View {
             withAnimation(app.theme.motion.smooth) { showsSplash = false }
         }
         .enableInjection()
+    }
+
+    @ViewBuilder private var content: some View {
+        switch app.phase {
+        case .launching:
+            Color.clear
+        case .signedOut:
+            SignInFlow(app: app)
+                .transition(.opacity)
+        case let .signedIn(signedIn):
+            MainTabView(app: app, signedIn: signedIn)
+                .id(signedIn.session)
+                .transition(.opacity)
+        }
     }
 
     private var phaseKey: Int {

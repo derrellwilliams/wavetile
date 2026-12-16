@@ -70,6 +70,13 @@ public struct ServerAddress: Hashable, Sendable {
         }
     }
 
+    /// Reached over Tailscale (a MagicDNS `*.ts.net` name or Tailscale's own IPv6 range), so it
+    /// needs Tailscale connected, not the same Wi-Fi. A subset of `isLocalNetwork`.
+    public var isTailscale: Bool {
+        guard let host = url.host()?.lowercased().trimmingCharacters(in: ["[", "]"]) else { return false }
+        return host.hasSuffix(".ts.net") || host.hasPrefix("fd7a:115c:a1e0:")
+    }
+
     /// Plain HTTP to a non-local host sends the access token in cleartext.
     public var transportWarning: TransportWarning? {
         if isSecure { return nil }

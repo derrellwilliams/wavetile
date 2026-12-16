@@ -23,7 +23,7 @@ struct QuickConnectView: View {
                     VStack(spacing: theme.spacing.md) {
                         Label(error, glyph: .warning)
                             .foregroundStyle(theme.palette.textPrimary)
-                        PrimaryButton("Try Again") { model.startQuickConnect() }
+                        PrimaryButton("Try Again", cornerRadius: theme.radius.field) { model.startQuickConnect() }
                     }
                 }
 
@@ -58,7 +58,7 @@ struct QuickConnectView: View {
                         .foregroundStyle(theme.palette.textSecondary)
                 }
                 .textStyle(.itemSubtitle)
-                PrimaryButton("Copy Code") {
+                PrimaryButton("Copy Code", cornerRadius: theme.radius.field) {
                     UIPasteboard.general.string = code
                 }
             }

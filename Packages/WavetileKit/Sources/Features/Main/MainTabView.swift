@@ -903,6 +903,9 @@ enum DebugFlags {
     static let askForReview = ProcessInfo.processInfo.arguments.contains("-askForReview")
     /// `-gridOverlay` draws the layout grid (14 columns, 20pt module lines) over the app and Now Playing.
     static let gridOverlay = ProcessInfo.processInfo.arguments.contains("-gridOverlay")
+    /// `-showSignIn` opens the sign-in screen without signing the real account out. For looking only:
+    /// it runs on a stand-in app, so signing in there doesn't open the main UI.
+    static let showSignIn = ProcessInfo.processInfo.arguments.contains("-showSignIn")
     #else
     static let freshHome = false
     static let openSettings = false

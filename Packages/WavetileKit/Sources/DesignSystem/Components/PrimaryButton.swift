@@ -10,9 +10,14 @@ public struct TintedButtonStyle: ButtonStyle {
     let size: Size
     /// Off while a button shows its spinner: it's busy, not unavailable, so it stays solid.
     var dimsWhenDisabled = true
+    /// Nil draws the capsule; a radius matches a button to the field it sits under (sign-in), in shape and height.
+    var cornerRadius: CGFloat?
+    /// Solid accent with a canvas-colored label, for the one action a screen is there for
+    /// (sign-in). Falls back to the tint while it can't be used, so it lights up when it can.
+    var isFilled = false
 
     public func makeBody(configuration: Configuration) -> some View {
-        StyledBody(configuration: configuration, size: size, dimsWhenDisabled: dimsWhenDisabled)
+        StyledBody(configuration: configuration, size: size, dimsWhenDisabled: dimsWhenDisabled, cornerRadius: cornerRadius, isFilled: isFilled)
     }
 
     /// The environment is read here, inside a View, not in the style itself: a style's own
@@ -25,18 +30,32 @@ public struct TintedButtonStyle: ButtonStyle {
         let configuration: ButtonStyleConfiguration
         let size: Size
         let dimsWhenDisabled: Bool
+        let cornerRadius: CGFloat?
+        let isFilled: Bool
+
+        private var isAvailable: Bool { isEnabled || !dimsWhenDisabled }
+
+        private func fill(pressed: Bool) -> Color {
+            if isFilled, isAvailable { return theme.palette.accent.opacity(pressed ? 0.8 : 1) }
+            return pressed ? theme.palette.tintPressed : theme.palette.tint
+        }
+
+        private var shape: AnyShape {
+            cornerRadius.map { AnyShape(.rect(cornerRadius: $0)) } ?? AnyShape(.capsule)
+        }
 
         var body: some View {
             let pressed = configuration.isPressed
             sized(configuration.label)
-                .foregroundStyle(theme.palette.accent)
-                .background(pressed ? theme.palette.tintPressed : theme.palette.tint, in: .capsule)
+                .foregroundStyle(isFilled && isAvailable ? theme.palette.background : theme.palette.accent)
+                .background(fill(pressed: pressed), in: shape)
                 // A pill is shorter than a finger; its tap area still reaches 44pt.
                 .frame(minHeight: 44)
                 .contentShape(.rect)
                 .scaleEffect(pressed && !reduceMotion ? theme.motion.pressedScale : 1)
                 .animation(pressed ? theme.motion.pressIn : theme.motion.snappy, value: pressed)
-                .opacity(isEnabled || !dimsWhenDisabled ? 1 : 0.4)
+                .opacity(isAvailable ? 1 : 0.4)
+                .animation(isFilled ? theme.motion.snappy : nil, value: isAvailable)
         }
 
         @ViewBuilder private func sized(_ label: ButtonStyleConfiguration.Label) -> some View {
@@ -46,7 +65,7 @@ public struct TintedButtonStyle: ButtonStyle {
                     .textStyle(.body)
                     // md, not lg: three capsules (Play, Shuffle, About) share a row.
                     .padding(.horizontal, theme.spacing.md)
-                    .frame(minHeight: 48)
+                    .frame(minHeight: cornerRadius == nil ? 48 : theme.grid.formControl)
             case .small:
                 label
                     .textStyle(.caption)
@@ -60,6 +79,8 @@ public struct TintedButtonStyle: ButtonStyle {
 public extension ButtonStyle where Self == TintedButtonStyle {
     /// A tinted capsule (Play, Shuffle, Retry).
     static var tinted: TintedButtonStyle { .init(size: .regular) }
+    /// A tinted rectangle with rounded corners instead of the capsule (the sign-in screens).
+    static func tinted(cornerRadius: CGFloat) -> TintedButtonStyle { .init(size: .regular, cornerRadius: cornerRadius) }
     /// A small tinted pill for inline actions.
     static func tinted(_ size: TintedButtonStyle.Size) -> TintedButtonStyle { .init(size: size) }
 }
@@ -97,22 +118,27 @@ public extension ButtonStyle where Self == TextButtonStyle {
 /// A full-width tinted capsule with an optional leading glyph: the main action on a screen.
 /// Swaps the label for a spinner while `isWorking`. With `progress` (0...1) it's Apple Podcasts'
 /// resume button: a short bar after the glyph, and the title (the time left) in the mono face.
+/// `isFilled` makes it solid, for the sign-in screens.
 public struct PrimaryButton: View {
     @Environment(\.theme) private var theme
     private let title: LocalizedStringKey
     private let glyph: Glyph?
     private let isWorking: Bool
     private let progress: Double?
+    private let cornerRadius: CGFloat?
+    private let isFilled: Bool
     private let action: () -> Void
 
     /// The progress bar's width; short, so it reads as a status and not a scrubber.
     private static let progressWidth: CGFloat = 40
 
-    public init(_ title: LocalizedStringKey, glyph: Glyph? = nil, isWorking: Bool = false, progress: Double? = nil, action: @escaping () -> Void) {
+    public init(_ title: LocalizedStringKey, glyph: Glyph? = nil, isWorking: Bool = false, progress: Double? = nil, cornerRadius: CGFloat? = nil, isFilled: Bool = false, action: @escaping () -> Void) {
         self.title = title
         self.glyph = glyph
         self.isWorking = isWorking
         self.progress = progress.map { $0.isFinite ? min(max($0, 0), 1) : 0 }
+        self.cornerRadius = cornerRadius
+        self.isFilled = isFilled
         self.action = action
     }
 
@@ -131,19 +157,19 @@ public struct PrimaryButton: View {
                             .accessibilityHidden(true)
                     }
                     Text(title)
-                        // Never nil: that falls back to the container's font (13pt in a form's footer).
-                        .font(progress == nil ? theme.typography.body : theme.typography.mono(.body))
+                        // Always a style: without one the title takes its container's font (13pt in a form's footer).
+                        .textStyle(progress == nil ? .body : .monoBody)
                         // Shrinks a little rather than truncating in a crowded row or at large text sizes.
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                 }
                 .opacity(isWorking ? 0 : 1)
                 if isWorking {
-                    ProgressView().tint(theme.palette.accent)
+                    ProgressView().tint(isFilled ? theme.palette.background : theme.palette.accent)
                 }
             }
             .frame(maxWidth: .infinity)
         }
-        .buttonStyle(TintedButtonStyle(size: .regular, dimsWhenDisabled: !isWorking))
+        .buttonStyle(TintedButtonStyle(size: .regular, dimsWhenDisabled: !isWorking, cornerRadius: cornerRadius, isFilled: isFilled))
     }
 }

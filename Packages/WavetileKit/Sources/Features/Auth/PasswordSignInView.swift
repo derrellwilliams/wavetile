@@ -12,32 +12,32 @@ struct PasswordSignInView: View {
     private enum Field { case username, password }
 
     var body: some View {
-        Form {
-            Section {
-                TextField("Username", text: $username)
+        ScrollView {
+            VStack(spacing: theme.spacing.md) {
+                TextField("Username", text: $username, prompt: prompt("Username"))
                     .textContentType(.username)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .focused($focus, equals: .username)
                     .submitLabel(.next)
                     .onSubmit { focus = .password }
-                SecureField("Password", text: $password)
+                    .signInField()
+                SecureField("Password", text: $password, prompt: prompt("Password"))
                     .textContentType(.password)
                     .focused($focus, equals: .password)
                     .submitLabel(.go)
                     .onSubmit(submit)
-            } footer: {
+                    .signInField()
                 if let error = model.errorMessage {
-                    Label(error, glyph: .warning).foregroundStyle(theme.palette.textPrimary)
+                    Label(error, glyph: .warning)
+                        .textStyle(.itemSubtitle)
+                        .foregroundStyle(theme.palette.textPrimary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
-            }
-
-            // In a footer, not a row: rows clip to the section's large corner radius.
-            Section {} footer: {
-                PrimaryButton("Sign In", isWorking: model.isWorking, action: submit)
+                PrimaryButton("Sign In", isWorking: model.isWorking, cornerRadius: theme.radius.field, isFilled: true, action: submit)
                     .disabled(username.isEmpty || model.isWorking)
-                    .listRowInsets(.init())
             }
+            .padding(theme.spacing.screenInset)
         }
         .themedBackground()
         .navigationTitle(model.server?.name ?? "Sign In")
@@ -45,7 +45,20 @@ struct PasswordSignInView: View {
         .enableInjection()
     }
 
+    private func prompt(_ text: LocalizedStringKey) -> Text {
+        Text(text).foregroundStyle(theme.palette.textSecondary)
+    }
+
     private func submit() {
         Task { await model.signIn(username: username, password: password) }
     }
 }
+
+#if DEBUG
+#Preview {
+    NavigationStack {
+        PasswordSignInView(model: SignInModel(app: .preview(signedIn: false)))
+    }
+    .preferredColorScheme(.dark)
+}
+#endif

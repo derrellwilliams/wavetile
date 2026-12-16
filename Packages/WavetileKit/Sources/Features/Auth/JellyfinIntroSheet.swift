@@ -9,7 +9,8 @@ struct JellyfinIntroSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     private static let jellyfinURL = URL(string: "https://jellyfin.org")!
-    private static let guideURL = URL(string: "https://wavetile.com/getting-started")!
+    /// Jellyfin's own steps for installing a server and adding music; Wavetile's guide assumes one.
+    private static let guideURL = URL(string: "https://jellyfin.org/docs/general/quick-start/")!
 
     var body: some View {
         NavigationStack {
@@ -26,8 +27,8 @@ struct JellyfinIntroSheet: View {
                     VStack(spacing: theme.spacing.sm) {
                         link("Get Jellyfin", glyph: .server, url: Self.jellyfinURL)
                             .accessibilityHint("Opens jellyfin.org in your browser")
-                        link("Wavetile Setup Guide", glyph: .address, url: Self.guideURL)
-                            .accessibilityHint("Opens wavetile.com in your browser")
+                        link("Server Setup Guide", glyph: .address, url: Self.guideURL)
+                            .accessibilityHint("Opens Jellyfin's quick start guide in your browser")
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -41,7 +42,8 @@ struct JellyfinIntroSheet: View {
             }
             .tintedSystemBack()
         }
-        .presentationDetents([.medium, .large])
+        // A little over half, so the last button clears the sheet's curved corners.
+        .presentationDetents([.fraction(0.58), .large])
         .presentationBackground(theme.palette.background)
         .enableInjection()
     }
@@ -64,7 +66,7 @@ struct JellyfinIntroSheet: View {
             Label(title, glyph: glyph)
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.tinted)
+        .buttonStyle(.tinted(cornerRadius: theme.radius.field))
     }
 }
 

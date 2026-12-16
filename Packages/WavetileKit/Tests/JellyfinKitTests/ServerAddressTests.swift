@@ -19,6 +19,18 @@ struct ServerAddressTests {
     }
 
     @Test(arguments: [
+        ("http://nas.tail1234.ts.net:8096", true),
+        ("https://NAS.tail1234.ts.net", true),
+        ("http://[fd7a:115c:a1e0::1]:8096", true),
+        ("http://[fd00::1]:8096", false),
+        ("http://nas.local", false),
+        ("https://ts.net.example.com", false),
+    ])
+    func recognizesTailscale(_ input: String, isTailscale: Bool) throws {
+        #expect(try ServerAddress(input).isTailscale == isTailscale)
+    }
+
+    @Test(arguments: [
         ("http://10.0.0.4:8096", true),
         ("http://172.20.1.1", true),
         ("http://172.32.1.1", false),
