@@ -58,6 +58,9 @@ private struct MarkRefreshModifier: ViewModifier {
     private static let pullPerTurn: CGFloat = 35
     /// Faster than the loading mark's cadence, so a refresh reads as busy.
     private static let move = 0.4, hold = 0.12
+    /// The least time a refresh runs, one turn of the mark. A refresh started by `trigger` pulls the
+    /// content down with a 0.3s animation; ending before that lands leaves the content stuck down.
+    private static let shortestRefresh = move + hold
 
     init(trigger: Int, action: @escaping @Sendable () async -> Void) {
         self.trigger = trigger
@@ -89,7 +92,14 @@ private struct MarkRefreshModifier: ViewModifier {
                 let start = Date.now
                 refreshStart = start
                 pulse.isRefreshing = true
-                await action()
+                // In its own task: SwiftUI cancels this one as soon as the screen redraws, which would
+                // cut the action (and the shortest time) off.
+                let action = action
+                await Task {
+                    async let shortest: Void? = try? Task.sleep(for: .seconds(Self.shortestRefresh))
+                    await action()
+                    _ = await shortest
+                }.value
                 pulse.isRefreshing = false
                 endTurn = reduceMotion ? 0 : startTurn + turn(since: start, at: .now)
                 refreshStart = nil
