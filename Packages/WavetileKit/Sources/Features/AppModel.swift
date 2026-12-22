@@ -26,6 +26,9 @@ public final class AppModel {
         let podcasts: PodcastsStore
         let authorization: SessionAuthorization?
         let authorizationID: UUID
+
+        /// Sign-out has begun. It shuts podcasts down first and the library after, so either counts.
+        var isShuttingDown: Bool { podcasts.isShutDown || library.shuttingDown }
     }
 
     public private(set) var phase: Phase = .launching

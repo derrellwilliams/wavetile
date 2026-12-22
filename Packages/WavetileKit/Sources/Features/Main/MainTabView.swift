@@ -46,6 +46,7 @@ struct MainTabView: View {
         let home = HomeModel(library: signedIn.library.api, database: signedIn.library.database, userID: signedIn.session.userID)
         let widgets = WidgetBridge(player: signedIn.player, library: signedIn.library)
         home.onRecentlyPlayed = { [weak widgets] albums in widgets?.recentsChanged(albums) }
+        home.isSigningOut = { signedIn.isShuttingDown }
         _home = State(initialValue: home)
         _widgets = State(initialValue: widgets)
     }
@@ -903,6 +904,9 @@ enum DebugFlags {
     static let askForReview = ProcessInfo.processInfo.arguments.contains("-askForReview")
     /// `-gridOverlay` draws the layout grid (14 columns, 20pt module lines) over the app and Now Playing.
     static let gridOverlay = ProcessInfo.processInfo.arguments.contains("-gridOverlay")
+    /// `-instantRefresh` makes a Podcasts refresh finish at once without the network, and counts them
+    /// in the page's accessibility identifier (`podcasts-refreshed-2`) for the UI test.
+    static let instantRefresh = ProcessInfo.processInfo.arguments.contains("-instantRefresh")
     /// `-showSignIn` opens the sign-in screen without signing the real account out. For looking only:
     /// it runs on a stand-in app, so signing in there doesn't open the main UI.
     static let showSignIn = ProcessInfo.processInfo.arguments.contains("-showSignIn")
@@ -923,6 +927,7 @@ enum DebugFlags {
     static let openSection: LibrarySection? = nil
     static let askForReview = false
     static let gridOverlay = false
+    static let instantRefresh = false
     #endif
 }
 

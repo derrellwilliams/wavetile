@@ -15,7 +15,7 @@ import SwiftUI
 final class PodcastsStore {
     let database: PodcastDatabase
     let fetcher: FeedFetcher
-    let directory = DirectoryClient()
+    let directory: DirectoryClient
     let downloads: EpisodeDownloadManager?
     @ObservationIgnored private let library: LibraryClient
     @ObservationIgnored private let player: AudioPlayer
@@ -25,7 +25,8 @@ final class PodcastsStore {
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var recommendTask: Task<Void, Never>?
     @ObservationIgnored private var isSyncing = false
-    @ObservationIgnored private var isShutDown = false
+    /// Set at sign-out; nothing may start after it.
+    @ObservationIgnored private(set) var isShutDown = false
     @ObservationIgnored private var syncAgain = false
     @ObservationIgnored private let log = Logger(subsystem: "com.derrellwilliams.wavetile", category: "podcasts")
     @ObservationIgnored private var cachedLaunchUpNext: [EpisodeItem]?
@@ -99,12 +100,13 @@ final class PodcastsStore {
     private(set) var totalBytes: Int64 = 0
     private(set) var isRefreshing = false
 
-    init(session: ServerSession, library: LibraryClient, player: AudioPlayer, database: PodcastDatabase, defaults: UserDefaults = .standard) {
+    init(session: ServerSession, library: LibraryClient, player: AudioPlayer, database: PodcastDatabase, defaults: UserDefaults = .standard, network: URLSession = PodcastNetwork.session) {
         self.database = database
         self.library = library
         self.player = player
         self.defaults = defaults
-        self.fetcher = FeedFetcher(database: database)
+        self.fetcher = FeedFetcher(database: database, session: network)
+        self.directory = DirectoryClient(session: network)
         self.downloads = database.isTemporary ? nil : try? EpisodeDownloadManager(serverID: session.serverID, userID: session.userID, database: database)
         self.keyPrefix = "podcasts.\(session.userID)."
         let prefix = keyPrefix
@@ -196,6 +198,8 @@ final class PodcastsStore {
     /// Rebuilds Recommended for You when the user's taste changed or the picks are a day old.
     /// Overlapping calls share the in-flight work; a failure (offline) leaves the old picks.
     func refreshRecommendations(force: Bool = false) async {
+        // A pull to refresh gets here when sign-out cancels the feed refresh before it.
+        guard !isShutDown else { return }
         if let recommendTask {
             await recommendTask.value
             return

@@ -53,6 +53,9 @@ final class HomeModel {
     private(set) var errorMessage: String?
     /// Called with the Recently Played albums after each load (feeds the widget).
     @ObservationIgnored var onRecentlyPlayed: (([AlbumSummary]) -> Void)?
+    /// True once sign-out has begun: a load then would read a closing database, use a token that's
+    /// being revoked, and hand the account's albums to the widgets after they were cleared.
+    @ObservationIgnored var isSigningOut: () -> Bool = { false }
     private let library: LibraryClient?
     private let database: LibraryDatabase?
     /// Albums the user removed from Recently Played. Local only: Jellyfin's play history and
@@ -194,7 +197,7 @@ final class HomeModel {
 
     /// Recomputes the discovery shelves, picking new random albums, genres and artist.
     func loadDiscovery() {
-        guard let database else { return }
+        guard let database, !isSigningOut() else { return }
         stats = try? database.libraryStats()
         let genres = ((try? database.topGenres(limit: 6)) ?? []).shuffled().prefix(2)
         genreShelves = genres.compactMap { genre in
@@ -218,7 +221,7 @@ final class HomeModel {
     }
 
     func load() async {
-        guard let library else { return }
+        guard let library, !isSigningOut() else { return }
         isLoading = shelves.isEmpty
         defer { isLoading = false }
         // Fetch shelves in parallel; one failing shelf shouldn't blank the screen.
@@ -230,6 +233,7 @@ final class HomeModel {
             (.mostPlayed, await most),
             (.recentlyAdded, await added),
         ]
+        guard !isSigningOut() else { return }
         // Server results win; a shelf that failed keeps its local version.
         let previous = Dictionary(uniqueKeysWithValues: shelves.map { ($0.kind, $0) })
         // Play history can name albums outside the synced music library (other libraries, removed

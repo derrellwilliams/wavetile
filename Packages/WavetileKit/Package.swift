@@ -94,7 +94,7 @@ let package = Package(
         ),
         .testTarget(
             name: "FeaturesTests",
-            dependencies: ["Features", "JellyfinKit", "WidgetShared"],
+            dependencies: ["Features", "JellyfinKit", "Persistence", "Playback", "Podcasts", "WidgetShared"],
             swiftSettings: uiSettings
         ),
         .testTarget(
