@@ -60,7 +60,8 @@ struct PlayableRow<Label: View>: View {
     @State private var taps = 0
 
     var body: some View {
-        HStack(spacing: 0) {
+        // On the title's first line, like the number and duration, so the ⋯ stays put when it wraps.
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
             tapAction
                 // With no network only downloaded songs can play; dim the rest (tapping one says why).
                 // Scoped animation, like `offlineDimmed`: a row a lazy list builds mid-change
@@ -80,6 +81,10 @@ struct PlayableRow<Label: View>: View {
                         .contentShape(.rect)
                 }
                 .accessibilityLabel(moreLabel)
+                // Takes one 20pt line in the layout; the rest of the tap target overhangs into the
+                // row's padding, so it never makes the row taller.
+                .padding(.vertical, -theme.spacing.md)
+                .capCentered(on: .body)
             }
         }
         .sensoryFeedback(.selection, trigger: taps)

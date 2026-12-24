@@ -31,6 +31,12 @@ public extension View {
         modifier(CapAligned(style: style))
     }
 
+    /// For an icon beside text in an `HStack(alignment: .firstTextBaseline)`: centers this view on
+    /// the capitals of the first line in `style`, so it stays on that line when the text wraps.
+    func capCentered(on style: Theme.TextStyle) -> some View {
+        modifier(CapCentered(style: style))
+    }
+
     /// Publishes this view's width, minus the screen insets, as `gridContentWidth`. Applied once,
     /// at the root.
     func measuresGridContentWidth() -> some View {
@@ -58,6 +64,18 @@ private struct CapAligned: ViewModifier {
     func body(content: Content) -> some View {
         let capHeight = style.capHeight * scale
         return content.alignmentGuide(.firstTextBaseline) { _ in capHeight }
+    }
+}
+
+private struct CapCentered: ViewModifier {
+    let style: Theme.TextStyle
+    /// Dynamic Type's scale for body text, applied to the style's cap height.
+    @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
+
+    func body(content: Content) -> some View {
+        // From the middle of the caps down to their baseline.
+        let offset = style.capHeight * scale / 2
+        return content.alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + offset }
     }
 }
 

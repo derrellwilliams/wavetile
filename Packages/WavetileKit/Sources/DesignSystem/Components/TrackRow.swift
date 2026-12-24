@@ -58,6 +58,7 @@ public struct TrackRow: View {
                     .resizable()
                     .frame(width: theme.artwork.rowStatusIcon, height: theme.artwork.rowStatusIcon)
                     .foregroundStyle(theme.palette.textSecondary)
+                    .capCentered(on: .body)
             }
             if !isAccessibilitySize, let duration {
                 Text(duration, format: .time(pattern: .minuteSecond))
@@ -73,10 +74,6 @@ public struct TrackRow: View {
     }
 
     private var isAccessibilitySize: Bool { dynamicTypeSize.isAccessibilitySize }
-    /// Dynamic Type's scale for the title, applied to its cap height.
-    @ScaledMetric(relativeTo: .body) private var titleScale: CGFloat = 1
-    /// From the middle of the title's caps down to its baseline.
-    private var waveBaselineOffset: CGFloat { Theme.TextStyle.body.capHeight * titleScale / 2 }
 
     @ViewBuilder private var leadingView: some View {
         switch leading {
@@ -87,9 +84,7 @@ public struct TrackRow: View {
                         .foregroundStyle(theme.palette.accent)
                         // The row aligns on the title's baseline, and a shape's baseline is its
                         // bottom; this centers the wave on the title's caps instead.
-                        .alignmentGuide(.firstTextBaseline) { [waveBaselineOffset] d in
-                            d[VerticalAlignment.center] + waveBaselineOffset
-                        }
+                        .capCentered(on: .body)
                 } else {
                     Text(number.map(String.init) ?? "")
                         .foregroundStyle(theme.palette.textSecondary)

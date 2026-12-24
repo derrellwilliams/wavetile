@@ -12,7 +12,7 @@ struct GenresView: View {
     var body: some View {
         List(genres) { genre in
             NavigationLink(value: LibraryRoute.genre(genre.genre)) {
-                HStack {
+                HStack(alignment: .firstTextBaseline) {
                     Text(genre.genre)
                         .textStyle(.body)
                         .foregroundStyle(theme.palette.textPrimary)

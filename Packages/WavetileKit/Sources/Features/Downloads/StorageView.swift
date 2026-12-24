@@ -180,9 +180,11 @@ struct StorageView: View {
 
     @ViewBuilder
     private func row(title: String, subtitle: String, detail: String, artwork: ArtworkSource, tag: String, remove: @escaping () -> Void) -> some View {
-        HStack(spacing: theme.spacing.md) {
+        // The size sits on the title's first line, as a duration does in `TrackRow`.
+        HStack(alignment: .firstTextBaseline, spacing: theme.spacing.md) {
             ArtworkView(artwork, cornerRadius: theme.radius.small)
                 .gridSpan(theme.grid.smallCover)
+                .capAligned(to: .itemTitle)
             VStack(alignment: .leading, spacing: 0) {
                 Text(title).textStyle(.itemTitle).foregroundStyle(theme.palette.textPrimary)
                 Text(subtitle).textStyle(.itemSubtitle).foregroundStyle(theme.palette.textSecondary)
