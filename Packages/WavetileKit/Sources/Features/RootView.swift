@@ -13,8 +13,10 @@ public struct RootView: View {
     /// to the splash still fading out over it.
     @State private var splashCovers = true
     #if DEBUG
-    /// The stand-in app behind `-showSignIn`.
-    @State private var signInStandIn = DebugFlags.showSignIn ? AppModel.preview(signedIn: false) : nil
+    /// The stand-in app behind `-showSignIn`, made once (a `@State` default is rebuilt on every
+    /// init). Signing in on it goes back to the real app.
+    private static let signInStandIn = DebugFlags.showSignIn ? AppModel.preview(signedIn: false) : nil
+    @State private var showsSignInStandIn = DebugFlags.showSignIn
     #endif
 
     public init(app: AppModel) {
@@ -24,8 +26,9 @@ public struct RootView: View {
     public var body: some View {
         Group {
             #if DEBUG
-            if let signInStandIn {
-                SignInFlow(app: signInStandIn)
+            if showsSignInStandIn, let standIn = Self.signInStandIn {
+                SignInFlow(app: standIn)
+                    .onAppear { standIn.finishSignInAsStandIn = { showsSignInStandIn = false } }
             } else {
                 content
             }

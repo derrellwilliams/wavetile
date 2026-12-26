@@ -535,6 +535,8 @@ final class PodcastsStore {
             try database.pool.close()
             return true
         } catch {
+            // The pool stays open when close fails, and the account stays signed in; let it work again.
+            isShutDown = false
             return false
         }
     }

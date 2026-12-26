@@ -78,6 +78,8 @@ final class LibraryStore {
             try database.pool.close()
             return true
         } catch {
+            // The pool stays open when close fails, and the account stays signed in; let it sync again.
+            shuttingDown = false
             return false
         }
     }

@@ -21,13 +21,13 @@ struct PasswordSignInView: View {
                     .focused($focus, equals: .username)
                     .submitLabel(.next)
                     .onSubmit { focus = .password }
-                    .signInField()
+                    .signInField(isFocused: focus == .username) { focus = .username }
                 SecureField("Password", text: $password, prompt: prompt("Password"))
                     .textContentType(.password)
                     .focused($focus, equals: .password)
                     .submitLabel(.go)
                     .onSubmit(submit)
-                    .signInField()
+                    .signInField(isFocused: focus == .password) { focus = .password }
                 if let error = model.errorMessage {
                     Label(error, glyph: .warning)
                         .textStyle(.itemSubtitle)

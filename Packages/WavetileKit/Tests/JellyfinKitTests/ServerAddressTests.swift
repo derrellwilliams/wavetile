@@ -23,6 +23,10 @@ struct ServerAddressTests {
         ("https://NAS.tail1234.ts.net", true),
         ("http://[fd7a:115c:a1e0::1]:8096", true),
         ("http://[fd00::1]:8096", false),
+        ("http://100.101.102.103:8096", true),
+        ("https://100.64.0.1", true),
+        ("http://100.128.0.1", false),
+        ("http://100.63.255.255", false),
         ("http://nas.local", false),
         ("https://ts.net.example.com", false),
     ])

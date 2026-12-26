@@ -8,6 +8,8 @@ struct SignInFlow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var model: SignInModel
     @State private var showsJellyfinIntro = false
+    /// Not set on appear: the keyboard waits for a tap, so the first screen shows whole.
+    @FocusState private var addressFocused: Bool
 
     init(app: AppModel) {
         _model = State(initialValue: SignInModel(app: app))
@@ -116,7 +118,8 @@ struct SignInFlow: View {
             .autocorrectionDisabled()
             .submitLabel(.go)
             .onSubmit { Task { await model.connect() } }
-            .signInField()
+            .focused($addressFocused)
+            .signInField(isFocused: addressFocused) { addressFocused = true }
             notice
             PrimaryButton("Continue", isWorking: model.isWorking, cornerRadius: theme.radius.field, isFilled: true) {
                 Task { await model.connect() }
@@ -183,31 +186,37 @@ struct SignInFlow: View {
 
 extension View {
     /// The sign-in screens' text fields: outlined, so they don't read as another filled button, and
-    /// brighter while typing. Their buttons share the radius.
-    func signInField() -> some View { modifier(SignInField()) }
+    /// brighter while typing. Their buttons share the radius. The caller owns the field's focus
+    /// (one `.focused` binding per field): pass whether it has it, and how to give it.
+    func signInField(isFocused: Bool, focus: @escaping () -> Void) -> some View {
+        modifier(SignInField(isFocused: isFocused, focus: focus))
+    }
 }
 
 private struct SignInField: ViewModifier {
     @Environment(\.theme) private var theme
-    @FocusState private var isFocused: Bool
+    let isFocused: Bool
+    let focus: () -> Void
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: theme.radius.field)
         content
-            .focused($isFocused)
             .textStyle(.body)
             .foregroundStyle(theme.palette.textPrimary)
             .padding(theme.spacing.md)
             .frame(minHeight: theme.grid.formControl)
-            .background(theme.palette.surface, in: shape)
+            .background {
+                // The padding is part of the field: a tap there starts typing too. Only the
+                // background takes it, so taps on the text still move the cursor and select.
+                shape.fill(theme.palette.surface)
+                    .contentShape(shape)
+                    .onTapGesture(perform: focus)
+            }
             .overlay {
                 shape.strokeBorder(isFocused ? theme.palette.accent : theme.palette.textSecondary, lineWidth: 1)
                     .allowsHitTesting(false)
             }
             .animation(theme.motion.snappy, value: isFocused)
-            // The padding is part of the field: a tap there starts typing too.
-            .contentShape(shape)
-            .onTapGesture { isFocused = true }
     }
 }
 

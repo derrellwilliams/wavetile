@@ -27,8 +27,16 @@ public final class AppModel {
         let authorization: SessionAuthorization?
         let authorizationID: UUID
 
-        /// Sign-out has begun. It shuts podcasts down first and the library after, so either counts.
-        var isShuttingDown: Bool { podcasts.isShutDown || library.shuttingDown }
+        let signOut = SignOutState()
+
+        /// Sign-out is under way or done. A sign-out that fails (a database wouldn't close) clears
+        /// it, so the account that stays signed in keeps refreshing.
+        var isShuttingDown: Bool { signOut.isActive }
+    }
+
+    /// Shared by every copy of a `SignedIn`, so a view holding one sees sign-out begin and end.
+    final class SignOutState {
+        var isActive = false
     }
 
     public private(set) var phase: Phase = .launching
@@ -38,6 +46,10 @@ public final class AppModel {
     private(set) var authorizationID = UUID()
     public let auth: AuthService
     private var signingOut = false
+    #if DEBUG
+    /// Set on the `-showSignIn` stand-in: a sign-in there calls this instead of signing in.
+    @ObservationIgnored var finishSignInAsStandIn: (() -> Void)?
+    #endif
     private let store: SessionStore
     // Stored on the model, not in @AppStorage, so non-view code can read it later (widgets, Now Playing).
     public var theme: Theme {
@@ -93,6 +105,15 @@ public final class AppModel {
     enum ReauthenticationError: Error { case wrongAccount }
 
     public func didSignIn(_ session: ServerSession, token: String) throws {
+        #if DEBUG
+        if let finishSignInAsStandIn {
+            // The `-showSignIn` stand-in: the real app keeps its account and database; end the
+            // session this sign-in just made on the server, then go back to the real app.
+            Task.detached { [auth] in await auth.signOut(session, token: token) }
+            finishSignInAsStandIn()
+            return
+        }
+        #endif
         if case let .signedIn(current) = phase {
             guard current.session.serverID == session.serverID,
                   current.session.userID == session.userID,
@@ -201,7 +222,11 @@ public final class AppModel {
             // Stopping can count the current song as a play; never ask on the way out or on
             // landing at the next sign-in.
             reviewPrompt.cancel()
-            guard await signedIn.podcasts.shutdown(), await signedIn.library.shutdown() else { return false }
+            signedIn.signOut.isActive = true
+            guard await signedIn.podcasts.shutdown(), await signedIn.library.shutdown() else {
+                signedIn.signOut.isActive = false
+                return false
+            }
             WidgetBridge.clear()
             await DownloadsStore.endAllLiveActivities()
             Connectivity.shared.server = nil
@@ -286,7 +311,10 @@ struct StorageUnavailable: Error {}
 /// Preview/test factory that skips the Keychain. Debug only, so the sample data stays out of Release.
 extension AppModel {
     static func preview(signedIn: Bool = true) -> AppModel {
+        // A stand-in made next to the real app (`-showSignIn`) mustn't take CarPlay's and Siri's model.
+        let realApp = current
         let model = AppModel(deviceName: "Preview", store: SessionStore(keychain: Keychain(service: "preview"), defaults: UserDefaults(suiteName: "preview")!))
+        if let realApp { current = realApp }
         if signedIn {
             let session = Fixtures.session
             let store = LibraryStore(session: session, token: "", auth: model.auth, database: try! LibraryDatabase.temporary())

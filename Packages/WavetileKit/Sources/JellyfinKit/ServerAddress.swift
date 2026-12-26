@@ -59,10 +59,7 @@ public struct ServerAddress: Hashable, Sendable {
             guard let first = host.split(separator: ":", omittingEmptySubsequences: false).first, first.count == 4 else { return false }
             return ["fc", "fd", "fe8", "fe9", "fea", "feb"].contains { first.hasPrefix($0) }
         }
-        let parts = host.split(separator: ".", omittingEmptySubsequences: false)
-        // Plain decimal only: `010.1.1.1` can be read as octal (8.1.1.1), a public address.
-        let octets = parts.compactMap { part in UInt8(part).flatMap { String($0) == part ? $0 : nil } }
-        guard parts.count == 4, octets.count == 4 else { return false }
+        guard let octets = Self.ipv4Octets(host) else { return false }
         switch (octets[0], octets[1]) {
         case (10, _), (127, _), (169, 254), (192, 168): return true
         case (172, 16...31): return true
@@ -70,11 +67,22 @@ public struct ServerAddress: Hashable, Sendable {
         }
     }
 
-    /// Reached over Tailscale (a MagicDNS `*.ts.net` name or Tailscale's own IPv6 range), so it
-    /// needs Tailscale connected, not the same Wi-Fi. A subset of `isLocalNetwork`.
+    /// Probably reached over Tailscale (a MagicDNS `*.ts.net` name, Tailscale's IPv6 range, or a
+    /// 100.64.0.0/10 address), so it needs Tailscale connected, not the same Wi-Fi. For choosing
+    /// advice only: unlike `isLocalNetwork` it includes 100.64.0.0/10, which carriers share (CGNAT).
     public var isTailscale: Bool {
         guard let host = url.host()?.lowercased().trimmingCharacters(in: ["[", "]"]) else { return false }
-        return host.hasSuffix(".ts.net") || host.hasPrefix("fd7a:115c:a1e0:")
+        if host.hasSuffix(".ts.net") || host.hasPrefix("fd7a:115c:a1e0:") { return true }
+        guard let octets = Self.ipv4Octets(host) else { return false }
+        return octets[0] == 100 && (64...127).contains(octets[1])
+    }
+
+    /// The four octets of a dotted IPv4 address, or nil. Plain decimal only: `010.1.1.1` can be
+    /// read as octal (8.1.1.1), a public address.
+    private static func ipv4Octets(_ host: String) -> [UInt8]? {
+        let parts = host.split(separator: ".", omittingEmptySubsequences: false)
+        let octets = parts.compactMap { part in UInt8(part).flatMap { String($0) == part ? $0 : nil } }
+        return parts.count == 4 && octets.count == 4 ? octets : nil
     }
 
     /// Plain HTTP to a non-local host sends the access token in cleartext.

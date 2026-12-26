@@ -58,8 +58,13 @@ private struct TextStyleModifier: ViewModifier {
 
 private struct CapAligned: ViewModifier {
     let style: Theme.TextStyle
-    /// Dynamic Type's scale for body text, applied to the style's cap height.
-    @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
+    /// Dynamic Type's scale for the style's own text style, applied to its cap height.
+    @ScaledMetric private var scale: CGFloat
+
+    init(style: Theme.TextStyle) {
+        self.style = style
+        _scale = ScaledMetric(wrappedValue: 1, relativeTo: style.dynamicTypeStyle)
+    }
 
     func body(content: Content) -> some View {
         let capHeight = style.capHeight * scale
@@ -69,8 +74,13 @@ private struct CapAligned: ViewModifier {
 
 private struct CapCentered: ViewModifier {
     let style: Theme.TextStyle
-    /// Dynamic Type's scale for body text, applied to the style's cap height.
-    @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
+    /// Dynamic Type's scale for the style's own text style, applied to its cap height.
+    @ScaledMetric private var scale: CGFloat
+
+    init(style: Theme.TextStyle) {
+        self.style = style
+        _scale = ScaledMetric(wrappedValue: 1, relativeTo: style.dynamicTypeStyle)
+    }
 
     func body(content: Content) -> some View {
         // From the middle of the caps down to their baseline.

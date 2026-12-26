@@ -43,6 +43,13 @@ struct SignInMessageTests {
         #expect(!internet.contains("Tailscale") && !internet.contains("Wi-Fi"))
     }
 
+    /// Tailscale's IPv4 addresses (100.64.0.0/10) aren't trusted for HTTP, but get its advice.
+    @Test(arguments: [URLError.Code.timedOut, .cannotConnectToHost])
+    func aTailscaleIPv4AddressGetsTailscaleAdvice(code: URLError.Code) throws {
+        let text = try message(code, at: "https://100.101.102.103:8096")
+        #expect(text.contains("Tailscale") && !text.contains("Wi-Fi"))
+    }
+
     /// HTTPS with a self-signed certificate, then nothing listening for HTTP.
     @Test func aCertificateErrorOutlivesTheHTTPAttempt() {
         let certificate = URLError(.serverCertificateUntrusted), refused = URLError(.cannotConnectToHost)

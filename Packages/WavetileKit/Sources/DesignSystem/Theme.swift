@@ -152,6 +152,18 @@ public struct Theme: Sendable, Identifiable, Hashable {
             }
         }
 
+        /// The Dynamic Type style this style's font scales with (the `relativeTo:` of its font above).
+        public var dynamicTypeStyle: Font.TextStyle {
+            switch self {
+            case .largeTitle, .code: .largeTitle
+            case .title: .title2
+            case .sectionHeader, .lead, .readingLead: .title3
+            case .body, .reading, .monoBody, .playbackSpeed: .body
+            case .itemTitle, .itemSubtitle, .itemMetadata: .subheadline
+            case .caption, .monoCaption: .caption
+            }
+        }
+
         /// Cap height at the default text size: Inter's caps are 1490/2048 of the em, Geist Mono's 710/1000.
         public var capHeight: CGFloat {
             switch self {
