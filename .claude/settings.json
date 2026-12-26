@@ -20,7 +20,10 @@
       "Bash(xcrun simctl get_app_container *)",
       "Bash(xcrun simctl spawn booted log *)",
       "Bash(xcrun xcresulttool *)",
-      "Bash(xcodegen generate *)"
+      "Bash(xcodegen generate *)",
+      "WebSearch",
+      "WebFetch(domain:developer.apple.com)",
+      "mcp__xcode__DocumentationSearch"
     ]
   }
 }
