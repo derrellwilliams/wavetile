@@ -50,12 +50,8 @@ private struct MarkRefreshModifier: ViewModifier {
     /// The indicator layer's top in the window (the screen's top: it ignores the safe area).
     /// `restingInset` and `barBottom` are measured from the window's top too.
     @State private var overlayTop: CGFloat = 0
-    /// The system refresh control behind `refreshable`, found by `RefreshTrigger`.
-    @State private var control = RefreshControlBox()
-    /// The refresh control is holding the content down. Read from the control itself, not from
-    /// `refreshStart`: SwiftUI can end the control early (a redraw cancels its task) while the
-    /// action carries on, and the mark mustn't hang at the top or follow a scroll then.
-    @State private var isHolding = false
+    /// Makes sure the content goes back up when a refresh finishes.
+    @State private var settler = PullSettler()
 
     private static let size: CGFloat = 28
     /// About how far the system's refresh control is pulled before it starts a refresh.
@@ -85,12 +81,8 @@ private struct MarkRefreshModifier: ViewModifier {
             .onScrollGeometryChange(for: PullGeometry.self) { geometry in
                 PullGeometry(offset: geometry.contentOffset.y, inset: geometry.contentInsets.top)
             } action: { _, position in
-                let holding = control.isRefreshing ?? (refreshStart != nil)
-                if isHolding != holding { isHolding = holding }
-                // At rest with the control not holding the content down, the inset is the resting
-                // one. Measured whenever that's so, so a resting inset that changed during a refresh
-                // can't leave a pull that never returns to zero.
-                if !holding, position.isAtRest || restingInset == nil { restingInset = position.inset }
+                let idle = refreshStart == nil && endTurn == nil
+                if idle, position.isAtRest || restingInset == nil { restingInset = position.inset }
                 pull = max(0, -(position.offset + (restingInset ?? position.inset)))
                 if pull == 0 { endTurn = nil }
                 let progress = pull / Self.threshold
@@ -101,6 +93,7 @@ private struct MarkRefreshModifier: ViewModifier {
                 startTurn = scrubTurn
                 let start = Date.now
                 refreshStart = start
+                settler.refreshStarted()
                 pulse.isRefreshing = true
                 // In its own task: SwiftUI cancels this one as soon as the screen redraws, which would
                 // cut the action (and the shortest time) off.
@@ -113,6 +106,13 @@ private struct MarkRefreshModifier: ViewModifier {
                 pulse.isRefreshing = false
                 endTurn = reduceMotion ? 0 : startTurn + turn(since: start, at: .now)
                 refreshStart = nil
+                settler.settle(restingInset: restingInset) { inset in
+                    endTurn = nil
+                    guard let inset else { return }
+                    restingInset = inset
+                    pull = 0
+                    pulse.progress = 0
+                }
             }
             .overlay(alignment: .top) {
                 indicator
@@ -120,7 +120,7 @@ private struct MarkRefreshModifier: ViewModifier {
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { overlayTop = $0 }
                     .ignoresSafeArea(edges: .top)
             }
-            .background { RefreshTrigger(value: trigger, box: control) }
+            .background { RefreshTrigger(value: trigger, settler: settler) }
             .background {
                 CompactBarProbe(isMeasuring: pull == 0 && refreshStart == nil) { bottom in
                     // A late measurement once a pull has begun would catch the bar mid-stretch.
@@ -142,11 +142,11 @@ private struct MarkRefreshModifier: ViewModifier {
     /// Grows in with the pull, from 60% to full size before the refresh threshold, so there's
     /// no jump when the refresh starts.
     private var pullScale: CGFloat {
-        isHolding ? 1 : 0.6 + 0.4 * min(1, pull / 50)
+        refreshStart != nil ? 1 : 0.6 + 0.4 * min(1, pull / 50)
     }
 
     private var indicator: some View {
-        TimelineView(.animation(paused: refreshStart == nil || !isHolding || reduceMotion)) { context in
+        TimelineView(.animation(paused: refreshStart == nil || reduceMotion)) { context in
             let turn = refreshStart.map { startTurn + turn(since: $0, at: context.date) } ?? endTurn ?? scrubTurn
             Canvas { canvas, size in
                 WavetileMark.draw(in: &canvas, size: size, turn: turn, color: theme.palette.accent)
@@ -156,7 +156,7 @@ private struct MarkRefreshModifier: ViewModifier {
         .scaleEffect(pullScale)
         // Centered in the gap the pull opens under the bar (above the large title, if any).
         .offset(y: (barBottom ?? restingInset ?? 0) - overlayTop + max(0, pull / 2 - Self.size / 2))
-        .opacity(isHolding ? 1 : min(1, Double(pull / 60)))
+        .opacity(refreshStart != nil ? 1 : min(1, Double(pull / 60)))
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -167,7 +167,7 @@ private struct MarkRefreshModifier: ViewModifier {
 /// Also keeps that control's own spinner from being drawn, so only the mark shows.
 private struct RefreshTrigger: UIViewRepresentable {
     let value: Int
-    let box: RefreshControlBox
+    let settler: PullSettler
 
     final class Coordinator {
         var last: Int
@@ -177,7 +177,7 @@ private struct RefreshTrigger: UIViewRepresentable {
     /// Looks for the refresh control whenever it lands in a window or is laid out: SwiftUI can
     /// install the control after this view appears.
     final class Anchor: UIView {
-        var box: RefreshControlBox?
+        var settler: PullSettler?
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
@@ -198,7 +198,7 @@ private struct RefreshTrigger: UIViewRepresentable {
         func hideSystemSpinner() -> UIScrollView? {
             guard let scroll = RefreshTrigger.scrollView(near: self), let control = scroll.refreshControl
             else { return nil }
-            box?.control = control
+            settler?.scroll = scroll
             control.tintColor = .clear
             if control.layer.mask == nil { control.layer.mask = CALayer() }
             return scroll
@@ -220,12 +220,12 @@ private struct RefreshTrigger: UIViewRepresentable {
     func makeUIView(context: Context) -> Anchor {
         let view = Anchor()
         view.isUserInteractionEnabled = false
-        view.box = box
+        view.settler = settler
         return view
     }
 
     func updateUIView(_ view: Anchor, context: Context) {
-        view.box = box
+        view.settler = settler
         let fire = context.coordinator.last != value
         context.coordinator.last = value
         DispatchQueue.main.async { [weak view] in
@@ -245,6 +245,57 @@ private struct RefreshTrigger: UIViewRepresentable {
             queue.append(contentsOf: next.subviews)
         }
         return nil
+    }
+}
+
+/// Brings the content back up after a refresh when UIKit doesn't. Ending the refresh control should
+/// animate the content to the top, but on a device that sometimes never happens after a refresh
+/// started by a tab tap (seen on Podcasts, 1.0.5): the refresh is over and the page stays pulled
+/// down, mark included, until it's scrolled. A settle that works is left alone.
+@MainActor private final class PullSettler {
+    weak var scroll: UIScrollView?
+    private var task: Task<Void, Never>?
+    /// The scroll view's width when the refresh started; a resting inset is only good for that width.
+    private var startWidth: CGFloat?
+
+    /// Long enough for a working settle (0.3s, eased) to have visibly moved between two looks.
+    private static let interval = Duration.milliseconds(100)
+    private static let looks = 30
+
+    func refreshStarted() {
+        task?.cancel()
+        startWidth = scroll?.bounds.width
+    }
+
+    /// Watches the content until it's back up, moving it there if it stands still. `onSettled` gets
+    /// the top inset the content rests at, or nil if it has been scrolled further down.
+    func settle(restingInset: CGFloat?, onSettled: @escaping (CGFloat?) -> Void) {
+        task?.cancel()
+        task = Task {
+            var last = scroll?.contentOffset.y
+            var moves = 0
+            for look in 1...Self.looks {
+                try? await Task.sleep(for: Self.interval)
+                guard !Task.isCancelled, let scroll else { return }
+                // Under a finger, or on its way back from one: UIKit brings that up itself.
+                guard !scroll.isTracking, !scroll.isDecelerating else { continue }
+                if look > 1, let control = scroll.refreshControl, control.isRefreshing { control.endRefreshing() }
+
+                // The control's inset can outlast it, so its own top isn't always the resting one.
+                var inset = scroll.adjustedContentInset.top
+                if let restingInset, scroll.bounds.width == startWidth { inset = min(inset, restingInset) }
+                let offset = scroll.contentOffset.y
+                if offset >= -inset - 0.5 {
+                    onSettled(offset <= -inset + 0.5 ? inset : nil)
+                    return
+                }
+                defer { last = offset }
+                if let last, abs(offset - last) > 0.5 { continue }
+                moves += 1
+                // Without the animation if that doesn't take either.
+                scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: -inset), animated: moves < 3)
+            }
+        }
     }
 }
 
@@ -288,13 +339,6 @@ private struct CompactBarProbe: UIViewRepresentable {
             .min() ?? bar.bounds.height
         return bar.convert(CGPoint(x: 0, y: rowBottom), to: window).y
     }
-}
-
-/// The refresh control `RefreshTrigger` found, for reading whether it's refreshing.
-@MainActor private final class RefreshControlBox {
-    weak var control: UIRefreshControl?
-    /// Nil until the control is found.
-    var isRefreshing: Bool? { control?.isRefreshing }
 }
 
 private struct PullGeometry: Equatable {
