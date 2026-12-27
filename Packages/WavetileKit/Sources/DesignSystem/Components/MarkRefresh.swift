@@ -50,6 +50,10 @@ private struct MarkRefreshModifier: ViewModifier {
     /// The indicator layer's top in the window (the screen's top: it ignores the safe area).
     /// `restingInset` and `barBottom` are measured from the window's top too.
     @State private var overlayTop: CGFloat = 0
+    /// The content is back at its resting place (not pulled, not held down by a refresh). The mark
+    /// never shows then, whatever the refresh state says: SwiftUI can end the refresh control early
+    /// (a redraw cancels its task) while the action carries on, and the mark mustn't hang there.
+    @State private var isSettled = true
 
     private static let size: CGFloat = 28
     /// About how far the system's refresh control is pulled before it starts a refresh.
@@ -79,8 +83,11 @@ private struct MarkRefreshModifier: ViewModifier {
             .onScrollGeometryChange(for: PullGeometry.self) { geometry in
                 PullGeometry(offset: geometry.contentOffset.y, inset: geometry.contentInsets.top)
             } action: { _, position in
-                let idle = refreshStart == nil && endTurn == nil
-                if idle, position.isAtRest || restingInset == nil { restingInset = position.inset }
+                // Re-measured at rest between refreshes, so a resting inset that changed during one
+                // (or was caught mid-change) can't leave a pull that never returns to zero.
+                if refreshStart == nil, position.isAtRest || restingInset == nil { restingInset = position.inset }
+                let settled = position.isAtRest && position.inset <= (restingInset ?? position.inset) + 1
+                if isSettled != settled { isSettled = settled }
                 pull = max(0, -(position.offset + (restingInset ?? position.inset)))
                 if pull == 0 { endTurn = nil }
                 let progress = pull / Self.threshold
@@ -146,7 +153,7 @@ private struct MarkRefreshModifier: ViewModifier {
         .scaleEffect(pullScale)
         // Centered in the gap the pull opens under the bar (above the large title, if any).
         .offset(y: (barBottom ?? restingInset ?? 0) - overlayTop + max(0, pull / 2 - Self.size / 2))
-        .opacity(refreshStart != nil ? 1 : min(1, Double(pull / 60)))
+        .opacity(isSettled ? 0 : refreshStart != nil ? 1 : min(1, Double(pull / 60)))
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
