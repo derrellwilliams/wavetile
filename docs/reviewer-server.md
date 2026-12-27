@@ -1,6 +1,6 @@
 # Reviewer server preparation — November 7, 2026
 
-Prepared plan; no server provisioned, credentials generated, media downloaded or account changes made. This supports the reviewer-access gate in [LAUNCH.md](LAUNCH.md). Device acceptance was signed off by the tester on 2026-11-08.
+Prepared plan; no server provisioned, credentials generated, media downloaded or account changes made. A fallback only: review uses the public Jellyfin demo server (see [LAUNCH.md](LAUNCH.md)).
 
 ## Deployment requirements
 

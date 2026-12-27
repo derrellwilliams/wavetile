@@ -5,8 +5,8 @@ Native Jellyfin music + podcast player for iPhone (iOS 26.1+, Swift 6, SwiftUI; 
 ## Build & run
 - `Wavetile.xcodeproj` is generated: edit `project.yml`, then `xcodegen generate` (also after adding/removing files in `App/`).
 - `.claude/settings.json` lets Claude run the build, test, `xcresulttool`, `xcodegen generate` and everyday `simctl` commands below without a prompt. `simctl spawn` is allowed only for `spawn booted log ...`; any other `spawn` asks, because it runs a process outside the sandbox. TestFlight archive and export still ask.
-- Feature development: use the Xcode MCP (`xcode` server, needs Xcode running with `Wavetile.xcodeproj` open) for building (`BuildProject`), running (`RunProject`), previews (`RenderPreview`), tests (`RunSomeTests`, `RunAllTests`), build logs and issue checks (`GetBuildLog`, `XcodeRefreshCodeIssuesInFile`), and docs search (`DocumentationSearch`). Run `xcodegen generate` first when `project.yml` or the files in `App/` changed. The `xcodebuild`/`xcrun simctl` commands below are the fallback (Xcode not running, background UI test runs) and are still how TestFlight archives are made.
-- Build (fallback): `xcodebuild -project Wavetile.xcodeproj -scheme Wavetile -destination 'platform=iOS Simulator,name=iPhone 18 Pro Max' -derivedDataPath build build`
+- Feature development: use the Xcode MCP (`xcode` server) for building (`BuildProject`), running (`RunProject`), previews (`RenderPreview`), tests (`RunSomeTests`, `RunAllTests`), build logs and issue checks (`GetBuildLog`, `XcodeRefreshCodeIssuesInFile`), and docs search (`DocumentationSearch`). Its tools take a workspace identifier: get it from `XcodeListWorkspaces`, or open `Wavetile.xcodeproj` with `XcodeOpenWorkspace`. Run `xcodegen generate` first when `project.yml` or the files in `App/` changed. The `xcodebuild`/`xcrun simctl` commands below are the fallback (MCP not available, background UI test runs) and are still how TestFlight archives are made.
+- Build (fallback): `xcodebuild build -project Wavetile.xcodeproj -scheme Wavetile -destination 'platform=iOS Simulator,name=iPhone 18 Pro Max' -derivedDataPath build` (the action comes first so the command matches the no-prompt rule)
 - Run (two separate commands; an `&&` chain keeps them in the sandbox, where they fail): `xcrun simctl install booted build/Build/Products/Debug-iphonesimulator/Wavetile.app`, then `xcrun simctl launch booted com.derrellwilliams.wavetile [flags]`
 - Check the screen: `xcrun simctl io booted screenshot <path>.png`, then read the PNG.
 - Tests: package scheme `WavetileKit-Package` (incl. a 50k-track perf suite); UI tests (incl. an accessibility audit) in `UITests/`, run from the `Wavetile` scheme. Claude can run both; use `-derivedDataPath <repo>/build -quiet 2>&1`, one plain command each (a pipe or `$(...)` falls back into the sandbox and fails):
@@ -23,8 +23,8 @@ Native Jellyfin music + podcast player for iPhone (iOS 26.1+, Swift 6, SwiftUI; 
 | `App/` | Thin app target |
 | `Widgets/`, `Shared/` | Widget extension (Now Playing, Recently Played, download Live Activity); playback intents shared with the app |
 | `site/` | Marketing site for wavetile.com (static, Vercel root directory `site`; see `site/README.md`) |
-| `scripts/` | `testflight.sh`, `fetch-icons.sh` (adds Phosphor icons to the DesignSystem asset catalog), `design-system.py` (writes the gallery) |
-| `docs/` | `design-system.html` (the generated design system gallery), `LAUNCH.md` (release plan), `qa-evidence.md` (dated QA records), `search-optimization.md` (ASO, SEO, GEO) |
+| `scripts/` | `testflight.sh`, `fetch-icons.sh` (adds Phosphor icons to the DesignSystem asset catalog), `design-system.py` (writes the gallery), `grid-lint.py` (finds literal sizes in views) |
+| `docs/` | `design-system.html` (the generated design system gallery), `LAUNCH.md` (release status), `TODO.md` (all open work), `release-checklist.md`, `qa-evidence.md` (dated QA records), `troubleshooting.md` (playback), `app-review-notes.md`, `privacy-answers.md`, `search-optimization.md` (ASO, SEO, GEO; local only, not in Git), `archive/` (1.0 QA and old launch notes; history, not current) |
 | `Packages/WavetileKit/Sources/JellyfinKit` | API client (jellyfin-sdk-swift), auth, Quick Connect, Keychain, Instant Mix |
 | `Persistence` | GRDB library mirror; read queries in `Queries.swift`, `Genres.swift`, `Discovery.swift` |
 | `Library` | Full library sync, record → UI mapping |
@@ -40,12 +40,7 @@ Native Jellyfin music + podcast player for iPhone (iOS 26.1+, Swift 6, SwiftUI; 
 - Design tokens, the layout grid, the generated gallery and how to change them: `.claude/rules/design-system.md` (loads when you touch `DesignSystem/` or `Features/`). Views read tokens via `@Environment(\.theme)`, set text with `.textStyle(_:)` and size covers with `.gridSpan(_:)`; no literal sizes, spacing, radii or hex colors in views (`scripts/grid-lint.py` checks `Features/`). The gallery is generated: run `scripts/design-system.py`, never hand-edit `docs/design-system.html`.
 - Offline and server-unreachable behavior (what dims, what never dims): `.claude/rules/offline-design.md` (loads in `Features/`, `Downloads/`, `Persistence/`, `Playback/`). Never dim, disable or hide on a guess about the server.
 - Networking and token safety, untrusted server data, and download relinking after Jellyfin re-IDs: `.claude/rules/server-data.md` (loads in `JellyfinKit/`, `Playback/`, `Downloads/`, `Persistence/`, `Podcasts/`, `Library/`).
-
-## Home feed (`Features/Home`)
-Shelves are read from the local DB on init (first frame, works offline), then `load()` refreshes the history shelves from the server. Pull to refresh syncs music and enabled podcast feeds first; launch and foreground do the same when stale (>1h).
-- Order: Recently Played (up to 14 artwork-only `CompactAlbumTile`s in two rows that scroll sideways as one, filled down each column: 1 over 2, 3 over 4; 3½ columns on screen; one row with 3, left out below 3; `HomeModel.recentsLayout(count:)`) → Heavy Rotation (most played of all time, minus anything Recently Played shows; `HomeModel.arrangeHistoryShelves`) → Latest Podcast Episodes (if enabled) → Playlists & Collections → Recently Added → up to 3 Artist Spotlights, with Rediscover (favorited or 3+ play albums unplayed for 30 days, a shuffle of the 40 longest unplayed, local only) after the first. A new listener (`HomeModel.isNewListener`) also gets a first-visit welcome card on top and 2 genre shelves after Recently Added. Offline puts the offline notice and a Downloaded row first.
-- The Podcasts tab (`PodcastsView`) is Continue Listening → New Episodes → Your Top Shows (followed shows ranked by episodes listened to, `PodcastDatabase.topShows`) → the library links, the last of which is Recommended for You (`RecommendedShowsView`; `PodcastRecommender` refreshes after each feed refresh and again when the page opens; scoring and caching are documented in `Podcasts/Recommendations.swift`). Only show titles and genre IDs may leave the device.
-- Random picks change on launch and pull to refresh, not on the server refresh.
+- Home's shelves and the Podcasts tab, what they show and in what order: `.claude/rules/home-feed.md` (loads in `Features/Home/`, `Features/Podcasts/`).
 
 ## Conventions
 - Icons: Phosphor Bold via `Glyph` only. Never SF Symbols.
@@ -54,7 +49,6 @@ Shelves are read from the local DB on init (first frame, works offline), then `l
 - Match the surrounding code's comment style; screens observe GRDB via `store.observe(...)`.
 - Bar buttons hide the bar's glass and draw their own (`TintedBar.drawsGlass`; the types are in `Main/Bars.swift`). Keep the system Back, drawn tinted; never hide it for a custom one (on iOS 27 that kills the swipe back inside UIKit, past any gesture delegate).
 - Song/album/artist actions (favorite, add to playlist, Start Radio = Jellyfin Instant Mix replacing the queue) live in `Features/Library/LibraryActions.swift`.
-- Offline: see `.claude/rules/offline-design.md`.
 - Swift 6: closures handed to MediaPlayer/AVFoundation must be built nonisolated.
 - CarPlay (`Features/CarPlay`, `App/CarPlaySceneDelegate.swift`) uses the `com.apple.developer.carplay-audio` entitlement (set in `project.yml`, which writes `App/Wavetile.entitlements`). Device signing needs CarPlay Audio enabled on the App ID. Test with the CarPlay simulator (I/O → External Displays → CarPlay). Siri phrases live in `App/MusicIntents.swift`.
 - Account data lifecycle: sign-out (`AppModel.signOut`) stops each store (`LibraryStore.shutdown()`, `PodcastsStore.shutdown()`: cancel and await running work, close the pool), and only then deletes databases and files; credentials are cleared last. New background work in a store must stop at its shutdown flag, and nothing may write to a database after sign-out. A stand-in database (`isTemporary`, used when the real one won't open) gets no download managers, because they delete finished files that have no row.
@@ -62,8 +56,13 @@ Shelves are read from the local DB on init (first frame, works offline), then `l
 - Siri's spoken names refresh through `AppModel.onLibraryVocabularyChanged` (after a sync, sign-in and sign-out); widgets and download Live Activities are cleared and ended at sign-out.
 - Debug launch flags (`DebugFlags` in `MainTabView.swift`, compiled out of Release; the doc comments list them all). Most useful: `-gridOverlay` (draws the layout grid), `-freshHome` (Home as a new listener sees it), `-showSignIn` (the sign-in screen without signing out), `-tab <name>`, `-openFirstAlbum [-autoplay]`, `-enablePodcasts`, `-followFeed <url>`.
 
-## Release planning
-Version 1.0 is live on the App Store ("Wavetile Music", id6826722664, since 2026-11-12). Current status, open items and QA gates are in `docs/LAUNCH.md`: read it when resuming release work and record dated status there. Dated QA evidence goes in `docs/qa-evidence.md`; ASO/SEO/GEO notes in `docs/search-optimization.md`; review submission copy in `docs/app-review-notes.md`.
+## Releases and docs
+Live on the App Store since 2026-11-12 ("Wavetile Music", id6826722664).
+- `docs/LAUNCH.md` says what is live and in review, with one row per build and one device checklist per version. Read it when resuming release work; add rows, not paragraphs.
+- `docs/TODO.md` is the only list of open work. Add new to-dos there, not in other docs or GitHub issues, and delete them when done.
+- `docs/release-checklist.md` covers each release from before submitting to a week after.
+- Dated test and review evidence goes in `docs/qa-evidence.md`.
+- Text about a version (site, README) waits until Apple approves it: the site deploys from `main`.
 
 ## Git
-Work lands on `main` (merge any branch into it) and `main` is pushed, when asked.
+Work lands on `main` (merge any branch into it) and `main` is pushed, when asked. Each approved version is tagged (`v1.0.4`) on the commit its build came from.

@@ -3,6 +3,8 @@
 The marketing site: static HTML/CSS/JS with no build step. Colors, fonts and icons come from the app's `DesignSystem` package.
 
 ## Deploy (Vercel)
+Already set up; these steps are for starting over.
+
 1. In Vercel, choose **Add New → Project**, import `derrellwilliams/wavetile`, and set **Root Directory** to `site`.
 2. Set Framework Preset to **Other**. Leave the build and output settings empty.
 3. In Domains, add `wavetile.com` and `www.wavetile.com`, with www redirecting to the apex.
@@ -19,9 +21,8 @@ python3 -m http.server -d site 8080   # then open http://localhost:8080
 ```
 Clean URLs (`/privacy`) only work on Vercel. Locally, use `/privacy.html`.
 
-## At launch
-
-Follow the canonical [launch-day checklist](../docs/LAUNCH.md#launch-day--after-the-app-store-listing-is-live) for the App Store badge, Smart App Banner, QR code, structured data and sitemap updates. Track completion there.
+## With each release
+Follow "After approval" in the [release checklist](../docs/release-checklist.md): changelog, sitemap dates, `llms.txt` and any page the release changed. The site deploys from `main`, so don't push text about a version before Apple approves it.
 
 ## Screenshots
-`assets/screens/*.webp` are 924×2000 phone captures, ten of them in the home page marquee (made from the 1206×2622 App Store set in `docs/app-store-screenshots/`; the marquee takes 12 s per screen, so change its 120 s in `styles.css` and `main.js` together when the count changes). Before launch, replace these with captures from a demo library with licensed or public-domain artwork (see `docs/LAUNCH.md`).
+`assets/screens/*.webp` are 924×2000 phone captures, ten of them in the home page marquee (made from the 1206×2622 App Store set in `docs/app-store-screenshots/`; the marquee takes 12 s per screen, so change its 120 s in `styles.css` and `main.js` together when the count changes). They show third-party artwork, a risk accepted at launch.

@@ -1,26 +1,14 @@
-# 1.0.5 release notes (draft, December 26, 2026)
+# 1.0.5 on the website (hold until Apple approves it)
 
-## App Store: What's New
+The App Store text is in [LAUNCH.md](LAUNCH.md#whats-new-as-submitted). The site deploys from `main`, so don't make or push these edits before 1.0.5 is live. Delete this file when they're done.
 
-```
-Wavetile now fits iPhone Duo.
-
-• iPhone Duo: every screen adapts to both displays, with more albums and shows on the large one
-• Now Playing splits at the fold, with artwork on one side and controls on the other
-• New to Jellyfin? The first screen now explains what you need and how to get started
-• Clearer messages when Wavetile can't connect to your server, with what to try next
-• Recent searches have a cleaner look
-• Text fits better at the largest sizes, in Settings, filters, buttons and the mini player
-• Fixed: pull to refresh could leave a page stuck partway down
-```
-
-## Website, once 1.0.5 is live
-
-The site deploys from `main`, so don't push this before Apple approves 1.0.5.
-
-1. In `site/changelog.html`, add this above the 1.0.4 section, set the month to the release month, and add 1 to the number of every section below it.
-2. In `site/sitemap.xml`, set the changelog's `lastmod` to that day.
-3. Mention iPhone Duo on `site/getting-started.html`.
+1. `site/changelog.html`: add the section below above 1.0.4, set the month to the release month, and add 1 to the number of every section after it.
+2. `site/getting-started.html`: say that Wavetile adapts to iPhone Duo.
+3. `site/jellyfin-podcasts.html`: change "Continue Listening and Latest Episodes, with new episodes on Home too" to "Continue Listening, New Episodes and Your Top Shows, with new episodes on Home too".
+4. `site/llms.txt`: under Features, add "Adapts to iPhone Duo, folded and open"; in the podcasts line, add "recommended shows".
+5. `README.md`: in Features, add a row: `| iPhone Duo | Every screen adapts to both displays; pages split at the fold |`.
+6. `site/sitemap.xml`: set `lastmod` to that day for every page changed.
+7. Podcasts screenshots (README and site) still say "Latest Episodes"; 1.0.5 says "New Episodes". Retake them when convenient.
 
 ```html
   <section class="guide__row">
@@ -28,13 +16,12 @@ The site deploys from `main`, so don't push this before Apple approves 1.0.5.
     <h2>1.0.5 · Month 2026</h2>
     <div class="guide__body">
       <ul>
-        <li>iPhone Duo: every screen adapts to both displays, with more albums and shows on the large one</li>
-        <li>Now Playing splits at the fold, with artwork on one side and controls on the other</li>
-        <li>New to Jellyfin? The first screen now explains what you need and how to get started</li>
-        <li>Clearer messages when Wavetile can't connect to your server, with what to try next</li>
-        <li>Recent searches have a cleaner look</li>
-        <li>Text fits better at the largest sizes, in Settings, filters, buttons and the mini player</li>
+        <li>iPhone Duo: every screen adapts to both displays, and pages split at the fold, with the queue and chapters beside the art in Now Playing</li>
+        <li>Podcasts, reorganized: Continue Listening and New Episodes come first, then Your Top Shows, and Recommended for You has its own page</li>
+        <li>Easier sign-in: a new look, a quick intro if you're new to Jellyfin, and clearer messages when Wavetile can't connect</li>
+        <li>Text fits better at the largest sizes</li>
         <li>Fixed: pull to refresh could leave a page stuck partway down</li>
+        <li>Fixes for servers on http, long titles and offline messages that appeared late</li>
       </ul>
     </div>
   </section>

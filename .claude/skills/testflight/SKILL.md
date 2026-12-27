@@ -15,7 +15,7 @@ Run as separate plain commands; stop and report if any fails.
 1. `git status --porcelain --untracked-files=no` is empty, and the branch is `main` (the work lands on `main`).
 2. `scripts/design-system.py --check` exits 0 (the gallery isn't stale).
 3. Package tests pass (`WavetileKit-Package`, ~30 s; see CLAUDE.md "Build & run"). UI tests only if the user asks (~5 min).
-4. Note `git rev-parse --short HEAD` and the changes since the last upload: read the newest row in `docs/LAUNCH.md` for the previous build's hash, then `git log --oneline <that-hash>..HEAD`.
+4. Note `git rev-parse --short HEAD` and the changes since the last upload: the top row of the newest Builds table in `docs/LAUNCH.md` has the previous build's hash, then `git log --oneline <that-hash>..HEAD`.
 
 `scripts/testflight.sh` is what the user runs in Terminal. Claude runs its steps directly instead, because the script would run Xcode inside the sandbox. Run these as four separate plain commands, without `$(...)`. `<repo>` is the absolute repo path.
 
@@ -32,10 +32,11 @@ Archive and export are not on the allow list, so each asks for approval.
 
 Once `** EXPORT SUCCEEDED **` shows, record it (the "Docs: … uploaded to TestFlight" step). Edit the files; don't commit unless the user asks.
 
-1. `docs/LAUNCH.md`, the release table row for the current version (`CFBundleShortVersionString`/`MARKETING_VERSION` in `project.yml`): add one sentence in the existing style: `<Mon DD>: build <number> (<short-hash>) replaces it: <what changed, user-visible>`. If the version train is new (the last one was approved), add a row instead. Keep what's already there; don't rewrite earlier builds.
-2. Same row: end with the device check to run before submitting (what to verify on TestFlight), if the changes need one.
+1. `docs/LAUNCH.md`, the section for the current version (`MARKETING_VERSION` in `project.yml`): add one row at the top of its Builds table: build number, short hash, date, what changed in one short sentence, package test count. For a new version, add the section (Builds, Device checklist, What's New) above the last one, and shorten the last one to its row in the Versions table. Never put build history in a paragraph or in one table cell.
+2. Same section, Device checklist: add a `- [ ]` line for each new thing to verify on TestFlight. If a change affects something already ticked, untick it. Don't repeat checks per build.
 3. `docs/qa-evidence.md`: add a dated section only if a regression or UI run happened this session; copy the heading style (`## <Topic> — <Month D>, <year>`) and the result counts from the run.
-4. `CLAUDE.md`: only if behavior it documents changed (the "Release planning" paragraph rarely needs a touch). Don't add release-log lines.
-5. Tell the user the build number, the hash, that processing takes ~10–30 min, and that the docs are edited but uncommitted. Suggested commit subject: `Docs: <version> (build <number>) uploaded to TestFlight <Mon D>`.
+4. `docs/TODO.md`: add anything left open, and delete what this build finished.
+5. `CLAUDE.md`: only if behavior it documents changed. Don't add release-log lines.
+6. Tell the user which device checks are still open, plus the build number, the hash, that processing takes ~10–30 min, and that the docs are edited but uncommitted. Suggested commit subject: `Docs: <version> (build <number>) uploaded to TestFlight <Mon D>`.
 
 Dates are today's date as the user's machine reports it (`date +%b\ %-d`), never guessed.

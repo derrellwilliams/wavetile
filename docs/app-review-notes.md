@@ -1,6 +1,8 @@
-# App Review notes — updated November 11, 2026
+# App Review notes — updated December 27, 2026
 
-Submitted Nov 11, 2026 (build 202611110730); this text is what is in App Store Connect. Reviewer access uses the public Jellyfin demo server (decision in [LAUNCH.md](LAUNCH.md)).
+The text to paste into App Store Connect. Walk through it on the build before every submission (see [release-checklist.md](release-checklist.md)). Reviewer access uses Jellyfin's public demo server.
+
+In App Store Connect since December 27, 2026 (updated by the user while 1.0.5 was in review).
 
 ## App Review Information fields
 
@@ -11,18 +13,18 @@ Submitted Nov 11, 2026 (build 202611110730); this text is what is in App Store C
 | Password | Leave blank (the demo account has no password; the notes say so) |
 | Contact email | realslimscrawny@gmail.com |
 | Contact first/last name and phone | Account owner supplies in App Store Connect |
-| Build | Final tested RC; record in LAUNCH.md |
+| Build | The submitted build in [LAUNCH.md](LAUNCH.md) |
 
 ## Notes for the reviewer
 
 ```text
 Wavetile is an independent music and podcast player for iPhone. It needs a Jellyfin server account and has no catalog of its own and no Wavetile account. There are no in-app purchases or subscriptions, and the app is free.
 
-Sign in: open Wavetile, enter the server address https://demo.jellyfin.org/stable, username demo, and leave the password blank (the public demo account has no password). Tap Sign In and let the first library sync finish. This is Jellyfin's public demo server, so its music library is small.
+Sign in: open Wavetile, enter the server address https://demo.jellyfin.org/stable and tap Continue. If a Quick Connect code appears, tap "Sign in with password instead". Enter the username demo, leave the password blank (the public demo account has no password), and tap Sign In. Let the first library sync finish. This is Jellyfin's public demo server, so its music library is small.
 
 Music: open the Music tab, choose an album and play a track. Use the album menu to download it, then find it in Downloaded.
 
-Podcasts (optional, off by default): tap the top-right profile avatar and turn on podcasts. On the Podcasts tab, tap + to search for and follow a show.
+Podcasts (optional, off by default): tap the profile button at the top left and turn on Show Podcasts. On the Podcasts tab, tap + to search for and follow a show.
 
 Background audio plays with the screen locked. CarPlay is supported (sign in on the iPhone first).
 
