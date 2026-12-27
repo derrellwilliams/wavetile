@@ -767,3 +767,12 @@ Album, playlist, collection, artist and episode pages split at the fold on the i
 | `testDrawerAndTabs` fixed (taps tab bar buttons, Search's Close first when the keyboard is up), iPhone 17e | Pass, no runtime warnings (`build/iphone-17e-drawer-tabs.xcresult`); so all 9 have passed on the 17e |
 
 Not checked: episode, artist, playlist and collection pages on screen (no previews; same component as the album page), the side bar in landscape on the simulator (Device Hub pose needed), real folding, the outer Now Playing art card (previews draw bars on top, so it needs the closed simulator).
+
+## Pull to refresh left the page down — December 27, 2026
+
+Seen on a device with build 202612271319: after a tab-tap refresh on Podcasts the page stayed pulled down with the mark in the gap, until it was scrolled. Fixed in `0275fdc` (`PullSettler` in `MarkRefresh.swift`).
+
+- **Not reproduced by itself:** 26 tab-tap refreshes on iPhone 18 Pro Max / iOS 27.0 all settled: 4 with a 0.9 s stand-in refresh, 10 with real feeds, and 12 in a Release build going Home, Music, Podcasts. The scroll view's log showed the refresh control stays on until the action finishes, so it doesn't end early.
+- **Forced stuck state** (temporary code, removed): without the fix the page stayed 60 pt down, 3 of 3, looking like the recording. With it the page settled 3 of 3, and 3 of 3 when the refresh control was never ended. A normal refresh needed no correction, 3 of 3.
+- **Regression:** package tests 292/292 and `PodcastsTests` 1/1, no runtime warnings. Results: `build/Logs/Test/settle-pkg.xcresult`, `build/Logs/Test/settle-ui.xcresult`.
+- **Device:** the user confirmed the fix on their iPhone with build 202612271349 on December 27.
