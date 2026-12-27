@@ -257,15 +257,12 @@ public extension PodcastDatabase {
     /// start under 5 s that was reset to 0 doesn't either. Shows never listened to are left out.
     ///
     /// `latestAt` is left nil: the playing episode's `lastPlayedAt` changes every few seconds, and a
-    /// result that only differs in it would redraw the shelf on every progress save.
+    /// result that only differs in it would redraw the shelf on every progress save. `newCount` is 0:
+    /// the shelf shows no new-episode badge.
     func topShows(limit: Int = 15) -> ValueObservation<ValueReducers.Fetch<[ShowSummary]>> {
         ValueObservation.tracking { db in
             try ShowSummary.fetchAll(db, sql: """
-                SELECT show.*,
-                  (SELECT COUNT(*) FROM episode e
-                     WHERE e.showID = show.id AND e.playedAt IS NULL AND e.position = 0
-                       AND e.firstSeenAt > COALESCE(show.lastOpened, show.followedAt)) AS newCount,
-                  NULL AS latestAt
+                SELECT show.*, 0 AS newCount, NULL AS latestAt
                 FROM show
                 JOIN (SELECT showID, COUNT(*) AS plays, MAX(lastPlayedAt) AS lastListen
                         FROM episode
