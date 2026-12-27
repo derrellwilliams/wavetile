@@ -45,7 +45,7 @@ struct SettingsDrawer: View {
                         Text(theme.name).tag(theme)
                     }
                 } label: {
-                    Label("Theme", glyph: .appearance)
+                    SettingsLabel("Theme", glyph: .appearance)
                 }
                 .pickerStyle(.menu)
             }
@@ -54,7 +54,7 @@ struct SettingsDrawer: View {
                 @Bindable var player = player
                 // Uses Jellyfin's per-song loudness analysis (server 10.9 or later).
                 Toggle(isOn: $player.levelsVolume) {
-                    Label("Volume Levelling", glyph: .waveform)
+                    SettingsLabel("Volume Levelling", glyph: .waveform)
                 }
             }
 
@@ -103,11 +103,11 @@ struct SettingsDrawer: View {
                 LabeledContent {
                     Text(downloads.quality == .high ? "MP3" : "Original")
                 } label: {
-                    Label("Quality", glyph: .download)
+                    SettingsLabel("Quality", glyph: .download)
                 }
             }
             Toggle(isOn: $downloads.allowCellular) {
-                Label("Use Cellular Data", glyph: .address)
+                SettingsLabel("Use Cellular Data", glyph: .address)
             }
             Button { showStorage = true } label: {
                 SettingsValue("Storage Used", glyph: .downloads, value: StorageView.size(storageBytes))

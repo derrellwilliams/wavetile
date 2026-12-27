@@ -39,6 +39,23 @@ struct SettingsForm<Content: View>: View {
     }
 }
 
+/// The label of a row with a control or value beside it (toggle, menu, value). It sets the form's
+/// label style itself: those rows lay out their label their own way at accessibility text sizes and
+/// cut the title off.
+struct SettingsLabel: View {
+    private let title: String
+    private let glyph: Glyph
+
+    init(_ title: String, glyph: Glyph) {
+        self.title = title
+        self.glyph = glyph
+    }
+
+    var body: some View {
+        Label(title, glyph: glyph).labelStyle(.tintedIcon)
+    }
+}
+
 /// A read-only settings row: icon and title, with the value trailing (stacked at large sizes).
 /// Read as one element, so VoiceOver says "Address, 192.168…" rather than a bare value.
 struct SettingsValue: View {
@@ -56,7 +73,7 @@ struct SettingsValue: View {
         LabeledContent {
             Text(value)
         } label: {
-            Label(title, glyph: glyph)
+            SettingsLabel(title, glyph: glyph)
         }
         .accessibilityElement(children: .combine)
     }

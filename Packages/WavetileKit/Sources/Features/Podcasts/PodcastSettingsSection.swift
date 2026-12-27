@@ -13,7 +13,7 @@ struct PodcastSettingsSection: View {
         @Bindable var podcasts = podcasts
         Section("Podcasts") {
             Toggle(isOn: $podcasts.isEnabled.animation(theme.motion.smooth)) {
-                Label("Show Podcasts", glyph: .podcasts)
+                SettingsLabel("Show Podcasts", glyph: .podcasts)
             }
         }
     }
@@ -37,17 +37,17 @@ struct PodcastSettingsView: View {
                     Picker(selection: $podcasts.skipBack) {
                         ForEach([10.0, 15, 30], id: \.self) { Text("\(Int($0)) seconds").tag($0) }
                     } label: {
-                        Label("Skip Back", glyph: .skipBack)
+                        SettingsLabel("Skip Back", glyph: .skipBack)
                     }
                     Picker(selection: $podcasts.skipForward) {
                         ForEach([15.0, 30, 45, 60], id: \.self) { Text("\(Int($0)) seconds").tag($0) }
                     } label: {
-                        Label("Skip Forward", glyph: .skipForward)
+                        SettingsLabel("Skip Forward", glyph: .skipForward)
                     }
                     Picker(selection: $podcasts.defaultRate) {
                         ForEach(AudioPlayer.podcastRates, id: \.self) { Text("\(Double($0).formatted())×").tag(Double($0)) }
                     } label: {
-                        Label("Default Speed", glyph: .speed)
+                        SettingsLabel("Default Speed", glyph: .speed)
                     }
                 }
                 .pickerStyle(.menu)
@@ -59,11 +59,11 @@ struct PodcastSettingsView: View {
                         Text("Newest 3").tag(3)
                         Text("Newest 5").tag(5)
                     } label: {
-                        Label("Auto-Download", glyph: .download)
+                        SettingsLabel("Auto-Download", glyph: .download)
                     }
                     .pickerStyle(.menu)
                     Toggle(isOn: $podcasts.deletePlayedDownloads) {
-                        Label("Remove Played Downloads", glyph: .trash)
+                        SettingsLabel("Remove Played Downloads", glyph: .trash)
                     }
                     SettingsValue("Episode Storage", glyph: .downloads, value: ByteCountFormatter.string(fromByteCount: podcasts.totalBytes, countStyle: .file))
                     Button { confirmRemoveDownloads = true } label: {
@@ -74,7 +74,7 @@ struct PodcastSettingsView: View {
 
                 Section("Shows") {
                     Toggle(isOn: $podcasts.syncWithJellyfin) {
-                        Label("Sync with Jellyfin", glyph: .server)
+                        SettingsLabel("Sync with Jellyfin", glyph: .server)
                     }
                     Button { showImporter = true } label: {
                         Label("Import OPML", glyph: .download)

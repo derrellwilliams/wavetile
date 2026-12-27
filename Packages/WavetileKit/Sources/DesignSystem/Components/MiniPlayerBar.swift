@@ -73,6 +73,8 @@ public struct MiniPlayerBar: View {
                     .contentShape(.rect)
             }
         }
+        // The system fixes the capsule's height, so larger text would be cut off at its edges.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .labelStyle(.iconOnly)
         .buttonStyle(.plain)
         .tint(theme.palette.accent)

@@ -7,8 +7,11 @@ private final class ConnectivityFixture {
     var answers: [Bool?]
     var waits: [Duration] = []
     var probeCount = 0
-    /// Retries wait for a minute instead of running at once (the 1 s confirmation still runs).
+    /// Retries wait (up to a minute) until this is false again, instead of running at once (the 1 s
+    /// confirmation still runs).
     var holdsRetries = false
+    /// How long the server takes to answer a probe.
+    var probeTime: Duration?
     let immediateWaits: Int
     let url: URL
     var connectivity: Connectivity!
@@ -23,12 +26,16 @@ private final class ConnectivityFixture {
             probe: { [weak self] _ in
                 guard let self else { return false }
                 probeCount += 1
+                if let probeTime { try? await Task.sleep(for: probeTime) }
                 return self.answers.isEmpty ? false : self.answers.removeFirst()
             },
             wait: { [weak self] delay in
                 guard let self else { throw CancellationError() }
                 waits.append(delay)
-                if holdsRetries, delay != .seconds(1) { try await Task.sleep(for: .seconds(60)) }
+                let deadline = ContinuousClock.now + .seconds(60)
+                while holdsRetries, delay != .seconds(1), ContinuousClock.now < deadline {
+                    try await Task.sleep(for: .milliseconds(5))
+                }
                 // Stop retries beyond the scripted scenario without waiting on wall-clock time.
                 guard waits.count <= immediateWaits else { throw CancellationError() }
             }
@@ -60,10 +67,13 @@ struct ConnectivityTests {
 
     @Test func aConfirmedFailureMarksTheServerUnreachableAndRetriesUntilItAnswers() async throws {
         let fixture = ConnectivityFixture([false, false, true], immediateWaits: 2)
+        // Held, or the retry answers before the unreachable state can be seen.
+        fixture.holdsRetries = true
         fixture.report(false)
         try await fixture.waitUntil { !fixture.connectivity.serverReachable }
         #expect(fixture.connectivity.hasNetwork)
         #expect(!fixture.connectivity.isOnline)
+        fixture.holdsRetries = false
         try await fixture.waitUntil { fixture.connectivity.isOnline }
         #expect(fixture.probeCount == 3)
         #expect(fixture.waits == [.seconds(1), .seconds(2)])
@@ -128,6 +138,8 @@ struct ConnectivityTests {
 
     @Test func overlappingRechecksShareOneProbe() async {
         let fixture = ConnectivityFixture([true])
+        // Long enough for the second to start while the first is still asking.
+        fixture.probeTime = .milliseconds(100)
         async let first: Void = fixture.connectivity.recheck()
         async let second: Void = fixture.connectivity.recheck()
         _ = await (first, second)

@@ -161,7 +161,7 @@ public struct PrimaryButton: View {
                         .textStyle(progress == nil ? .body : .monoBody)
                         // Shrinks a little rather than truncating in a crowded row or at large text sizes.
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .minimumScaleFactor(0.6)
                 }
                 .opacity(isWorking ? 0 : 1)
                 if isWorking {

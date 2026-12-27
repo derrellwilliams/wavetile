@@ -12,7 +12,8 @@ import SwiftUI
 /// music plus followed podcasts from the device, and Apple Podcasts shows only when they match
 /// what was typed. Privacy: with podcasts on, All and Podcasts send the typed text to Apple's
 /// directory after typing pauses; Music never leaves the device, nor does anything with podcasts off.
-/// Recent searches are the field's suggestions while it's empty.
+/// Recent searches fill the list while the field is empty. They're the page's own rows, not
+/// `searchSuggestions`: iOS draws those over the page in its own colors, without the title and filter.
 struct SearchView: View {
     @ObserveInjection var inject
     @Environment(\.theme) private var theme
@@ -76,7 +77,6 @@ struct SearchView: View {
         .searchable(text: $text, prompt: prompt)
         // Keeps the bar (title, profile, wave) while searching, like every other tab; iOS hides it by default.
         .searchPresentationToolbarBehavior(.avoidHidingContent)
-        .searchSuggestions { recentSuggestions }
         .onSubmit(of: .search) { recents.add(text) }
         // Opening a result from the search root keeps the query.
         .onChange(of: path.count) { old, new in
@@ -144,6 +144,7 @@ struct SearchView: View {
     /// Music and followed podcasts together, local only. Apple's directory is one tap away.
     private var allResults: some View {
         List {
+            recentSection
             musicSections
             PodcastLocalSections(results: podcastResults, part: .shows)
             if !appleShows.isEmpty {
@@ -166,19 +167,25 @@ struct SearchView: View {
 
     private var trimmedText: String { text.trimmingCharacters(in: .whitespaces) }
 
-    /// Shown while the field is active and empty; tapping one fills in and runs the search.
+    /// Shown while the field is empty; tapping one fills in and runs the search.
     /// Podcasts keeps its own empty screen.
-    @ViewBuilder private var recentSuggestions: some View {
-        if trimmedText.isEmpty, !recents.queries.isEmpty, !(podcasts.isEnabled && scope == .podcasts) {
+    @ViewBuilder private var recentSection: some View {
+        if trimmedText.isEmpty, !recents.queries.isEmpty {
             Section {
                 ForEach(recents.queries, id: \.self) { query in
-                    Label(query, glyph: .history)
-                        .labelStyle(.tintedIcon)
-                        .textStyle(.body)
-                        .searchCompletion(query)
-                        .swipeActions {
-                            Button("Remove", glyph: .trash, role: .destructive) { recents.remove(query) }
-                        }
+                    Button { text = query } label: {
+                        Label(query, glyph: .history)
+                            .labelStyle(.tintedIcon)
+                            .textStyle(.body)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .swipeActions {
+                        Button("Remove", glyph: .trash, role: .destructive) { recents.remove(query) }
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 }
             } header: {
                 HStack {
@@ -193,7 +200,10 @@ struct SearchView: View {
     }
 
     private var musicResults: some View {
-        List { musicSections }
+        List {
+            recentSection
+            musicSections
+        }
             .listStyle(.plain)
             .scrollDismissesKeyboard(.immediately)
             .overlay { emptyState }

@@ -23,6 +23,10 @@ public struct SegmentedFilter<Value: Hashable>: View {
                 } label: {
                     Text(option.title)
                         .textStyle(.itemTitle)
+                        // Shrinks at the largest text sizes instead of breaking inside a word.
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .padding(.horizontal, theme.spacing.xs)
                         .foregroundStyle(isSelected ? theme.palette.textPrimary : theme.palette.textSecondary)
                         .frame(maxWidth: .infinity, minHeight: 36)
                         .background {

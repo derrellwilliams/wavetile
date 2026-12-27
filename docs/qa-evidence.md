@@ -727,3 +727,19 @@ Light theme at the largest accessibility text size (AX5, `-themeID light`, simul
 - Home (with `-gridOverlay`): readable; section titles and Recently Played fit. The Heavy Rotation tile titles wrap mid-word ("America / n Favori…", "To Cy & / Lee: I…"). This is a likely source of the Home audit reports on the truncated Heavy Rotation titles; I did not check whether it also happens on 1.0.3. Fixed the same day: `AlbumTile` captions stop growing at `xxxLarge` (`.dynamicTypeSize(...xxxLarge)`), so they wrap on whole words (rechecked at AX5 in Light: "To Cy & Lee: / Instrumentals, Vol. / 1", artist visible). The UI audit was not rerun, so the Home contrast reports are unconfirmed.
 - Album page (Orbweaving): title, artist, year and length, Play and Shuffle all wrap cleanly with no clipping. The track list was below the fold and not checked.
 - Not checked: Now Playing, Downloaded, Storage in Light at this size; anything on a device.
+
+## iPhone Duo — December 26, 2026 (simulator only)
+
+Branch `duo`, iPhone Duo simulator (iOS 27.1, demo server) and iPhone 18 Pro Max (iOS 27.0). Nobody on the project has a real Duo, so none of this is confirmed on hardware.
+
+| Check | Result |
+|---|---|
+| Every main screen: closed, open upright, open landscape | Pass, no runtime warnings (`DuoTests`) |
+| Light and largest text: closed, open upright | Pass after fixes: Settings labels, the filter, Shuffle and the mini player were cut off at the largest size on every iPhone |
+| Now Playing: closed, open, partly folded in both orientations | Pass: artwork and controls on either side of the fold; the player stays up through folding, opening and rotating |
+| Recent searches | Fixed on every iPhone: iOS drew the list in its own colors (white in Light) without the title and filter; it's now part of the page |
+| Sign out while playing, relaunch, sign back in, twice (`testSignOutAndBackIn`) | Pass |
+| Package tests | 285 of 285 (`build/pkg-6.xcresult`) |
+| 18 Pro Max | Screens unchanged at normal size apart from Search; 13 of 13 UI tests that don't write to the account passed before the last label and Search edits |
+
+Not checked: two Wavetile windows side by side (skipped by the user), folding on hardware, smaller iPhones, iOS 26, and widgets and CarPlay with this build. Known: podcast tile captions truncate at the largest text sizes, on every iPhone.

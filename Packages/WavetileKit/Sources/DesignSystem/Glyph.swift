@@ -112,14 +112,37 @@ public extension Button where Label == SwiftUI.Label<Text, Image> {
 }
 
 /// White title with a tan (accent) icon, for text buttons like "New Playlist" and "Sign Out".
+/// At accessibility text sizes a form's own label layout cuts the title off beside the icon, so
+/// there the title sits beside the icon only if it fits on one line, and under it otherwise.
 public struct TintedIconLabelStyle: LabelStyle {
-    @Environment(\.theme) private var theme
-
     public func makeBody(configuration: Configuration) -> some View {
-        SwiftUI.Label {
-            configuration.title.foregroundStyle(theme.palette.textPrimary)
-        } icon: {
-            configuration.icon.foregroundStyle(theme.palette.accent)
+        StyledBody(configuration: configuration)
+    }
+
+    /// Environment reads live in a View (see `TintedButtonStyle`).
+    private struct StyledBody: View {
+        @Environment(\.theme) private var theme
+        @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+        let configuration: LabelStyleConfiguration
+
+        private var title: some View { configuration.title.foregroundStyle(theme.palette.textPrimary) }
+        private var icon: some View { configuration.icon.foregroundStyle(theme.palette.accent) }
+
+        var body: some View {
+            if dynamicTypeSize.isAccessibilitySize {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: theme.spacing.md) {
+                        icon
+                        title.lineLimit(1)
+                    }
+                    VStack(alignment: .leading, spacing: theme.spacing.xs) {
+                        icon
+                        title
+                    }
+                }
+            } else {
+                SwiftUI.Label { title } icon: { icon }
+            }
         }
     }
 }

@@ -66,10 +66,11 @@ final class DuoTests: XCTestCase {
         add(attachment)
     }
 
-    @MainActor private func tour(only names: Set<String>? = nil, grid: Bool = false) {
+    /// `variant` names the captures of a tour with `extra` launch arguments.
+    @MainActor private func tour(only names: Set<String>? = nil, variant: String = "", extra: [String] = []) {
         for screen in Self.screens where names?.contains(screen.name) ?? true {
-            let app = launch(screen.arguments + (grid ? ["-gridOverlay"] : []))
-            capture(app, screen.name + (grid ? "-grid" : ""))
+            let app = launch(screen.arguments + extra)
+            capture(app, screen.name + variant)
             app.terminate()
         }
     }
@@ -81,9 +82,42 @@ final class DuoTests: XCTestCase {
         capture(launch(Self.episode), "episode")
     }
 
+    /// Signs out with music playing, relaunches to see that it stuck, and signs back in to a synced
+    /// library, twice: sign-out stops the account's work and sign-in has to start it again.
+    @MainActor func testSignOutAndBackIn() throws {
+        for _ in 0..<2 {
+            let app = launch(["-openFirstAlbum", "-autoplay", "-openSettings"])
+            try XCTSkipUnless(app.staticTexts["demo.jellyfin.org"].exists, "Only on the demo account")
+            let row = app.buttons["Sign Out"].firstMatch
+            let window = app.windows.firstMatch
+            for _ in 0..<8 where !row.exists || !row.isHittable {
+                window.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.8))
+                    .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.2)))
+            }
+            row.tap()
+            Thread.sleep(forTimeInterval: 1)
+            // The dialog's button, over the row it came from.
+            let buttons = app.buttons.matching(identifier: "Sign Out")
+            buttons.element(boundBy: buttons.count - 1).tap()
+            XCTAssertTrue(app.buttons["Continue"].waitForExistence(timeout: 15), "Still signed in")
+            XCTAssertFalse(app.alerts.firstMatch.exists)
+            app.terminate()
+
+            let relaunched = XCUIApplication()
+            relaunched.launchArguments = ["-tab", "music", "-openSection", "albums"]
+            relaunched.launch()
+            XCTAssertTrue(relaunched.buttons["Continue"].waitForExistence(timeout: 10), "Signed in again after a relaunch")
+            signInIfNeeded(relaunched)
+            relaunched.terminate()
+            let signedIn = launch(["-tab", "music", "-openSection", "albums"])
+            XCTAssertTrue(signedIn.staticTexts["Nemesis"].firstMatch.waitForExistence(timeout: 20), "No library after signing in")
+            signedIn.terminate()
+        }
+    }
+
     /// The layout grid, its column count and the bar's side, drawn over the screens that use it most.
     @MainActor func testGridOverlay() {
-        tour(only: ["home", "albums", "album", "player"], grid: true)
+        tour(only: ["home", "albums", "album", "player"], variant: "-grid", extra: ["-gridOverlay"])
     }
 
     /// Holds a pull to refresh on Home and Music so the mark's place under the bar can be seen: take
@@ -121,5 +155,42 @@ final class DuoTests: XCTestCase {
 
     @MainActor func testTour() {
         tour()
+    }
+
+    /// For this launch only: the saved theme and the simulator's text size stay as they are.
+    @MainActor func testTourLight() {
+        tour(variant: "-light", extra: ["-themeID", "light"])
+    }
+
+    @MainActor func testTourLargestText() {
+        let extra = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        tour(variant: "-xxxl", extra: extra)
+    }
+
+    /// Both settings screens at the largest text size, scrolled to the end: their rows run well past one screen.
+    @MainActor func testSettingsLargestText() {
+        let extra = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        let drawer = launch(["-openSettings"] + extra)
+        page(drawer, "settings", pages: 5)
+        drawer.terminate()
+
+        let podcasts = launch(["-tab", "podcasts", "-enablePodcasts"] + extra)
+        let gear = podcasts.buttons["Podcast Settings"].firstMatch
+        // In a side bar that's out of room it's in the overflow menu.
+        if !gear.exists || !gear.isHittable { podcasts.buttons["More"].firstMatch.tap() }
+        XCTAssertTrue(gear.waitForExistence(timeout: 5))
+        gear.tap()
+        Thread.sleep(forTimeInterval: 2)
+        page(podcasts, "podcast-settings", pages: 6)
+    }
+
+    @MainActor private func page(_ app: XCUIApplication, _ name: String, pages: Int) {
+        let window = app.windows.firstMatch
+        for page in 0..<pages {
+            capture(app, "\(name)-xxxl-\(page)")
+            window.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8))
+                .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.2)))
+            Thread.sleep(forTimeInterval: 1)
+        }
     }
 }
