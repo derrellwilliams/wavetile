@@ -53,7 +53,8 @@ struct RecommendedShowsView: View {
             if shows.isEmpty { emptyOverlay }
         }
         .themedBackground()
-        .navigationTitle("Recommended for You")
+        // Shorter than the link's "Recommended for You": that's wider than the screen at the large title size.
+        .navigationTitle("Recommended")
         .listBar()
         .onAppear { shows = podcasts.current(podcasts.database.recommendedShows()) ?? shows }
         .task {
