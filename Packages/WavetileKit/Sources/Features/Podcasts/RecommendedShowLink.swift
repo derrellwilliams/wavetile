@@ -29,15 +29,16 @@ struct RecommendedShowLink: View {
     }
 }
 
-/// Recommended for You, opened from the last of the Podcasts tab's links. Recommendations refresh
-/// when it opens (cached, so this is cheap); only show titles and genre IDs leave the device.
+/// Recommended for You, opened from the last of the Podcasts tab's links. The picks are kept fresh
+/// in the background (`PodcastsStore.refreshAll`); opening the page tops them up (cached, so this is
+/// cheap). Only show titles and genre IDs leave the device.
 struct RecommendedShowsView: View {
     @Environment(\.theme) private var theme
     @Environment(PodcastsStore.self) private var podcasts
     @State private var shows: [RecommendedShow] = []
-    /// The cached list was read for the first frame.
-    @State private var hasLoaded = false
-    @State private var isRefreshing = false
+    /// Starts true so an empty cache shows the loading mark, not the empty state, until the
+    /// refresh has had its say.
+    @State private var isRefreshing = true
 
     var body: some View {
         ScrollView {
@@ -49,27 +50,31 @@ struct RecommendedShowsView: View {
             .padding(.bottom, theme.grid.tailSpace)
         }
         .overlay {
-            if shows.isEmpty, hasLoaded, !isRefreshing {
-                EmptyState("No Recommendations Yet", message: "Follow and listen to a few shows to get suggestions here.")
-            }
+            if shows.isEmpty { emptyOverlay }
         }
         .themedBackground()
         .navigationTitle("Recommended for You")
         .listBar()
-        .onAppear {
-            guard !hasLoaded else { return }
-            shows = podcasts.current(podcasts.database.recommendedShows()) ?? []
-            hasLoaded = true
-        }
+        .onAppear { shows = podcasts.current(podcasts.database.recommendedShows()) ?? shows }
         .task {
             do {
                 for try await value in podcasts.observe(podcasts.database.recommendedShows()) { shows = value }
             } catch { Log.observationFailed(error) }
         }
         .task {
-            isRefreshing = true
-            await podcasts.refreshRecommendations()
+            // Offline there's nothing to fetch; the cached picks (if any) stay.
+            if Connectivity.shared.hasNetwork { await podcasts.refreshRecommendations() }
             isRefreshing = false
+        }
+    }
+
+    @ViewBuilder private var emptyOverlay: some View {
+        if isRefreshing {
+            LoadingMark()
+        } else if !Connectivity.shared.hasNetwork {
+            EmptyState("No Recommendations", message: "Recommendations load when you're back online.")
+        } else {
+            EmptyState("No Recommendations Yet", message: "Follow and listen to a few shows to get suggestions here.")
         }
     }
 }

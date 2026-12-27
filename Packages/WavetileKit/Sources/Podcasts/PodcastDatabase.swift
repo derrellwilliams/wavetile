@@ -250,9 +250,14 @@ public extension PodcastDatabase {
         }
     }
 
-    /// The Podcasts tab's Your Top Shows: followed shows with the most episodes started or finished
-    /// (played dates synced from other devices count), then the most recently listened to. Shows
-    /// never listened to are left out.
+    /// The Podcasts tab's Your Top Shows: followed shows with the most episodes actually listened to,
+    /// then the most recently listened to. A listen is a `lastPlayedAt` (set by playback here and by
+    /// listens synced from other devices) on an episode that is still in progress or finished: Mark
+    /// Played and Mark All as Played set only `playedAt`, so clearing a backlog doesn't count, and a
+    /// start under 5 s that was reset to 0 doesn't either. Shows never listened to are left out.
+    ///
+    /// `latestAt` is left nil: the playing episode's `lastPlayedAt` changes every few seconds, and a
+    /// result that only differs in it would redraw the shelf on every progress save.
     func topShows(limit: Int = 15) -> ValueObservation<ValueReducers.Fetch<[ShowSummary]>> {
         ValueObservation.tracking { db in
             try ShowSummary.fetchAll(db, sql: """
@@ -260,14 +265,14 @@ public extension PodcastDatabase {
                   (SELECT COUNT(*) FROM episode e
                      WHERE e.showID = show.id AND e.playedAt IS NULL AND e.position = 0
                        AND e.firstSeenAt > COALESCE(show.lastOpened, show.followedAt)) AS newCount,
-                  listened.latestAt AS latestAt
+                  NULL AS latestAt
                 FROM show
-                JOIN (SELECT showID, COUNT(*) AS plays, MAX(COALESCE(lastPlayedAt, playedAt)) AS latestAt
+                JOIN (SELECT showID, COUNT(*) AS plays, MAX(lastPlayedAt) AS lastListen
                         FROM episode
-                       WHERE lastPlayedAt IS NOT NULL OR playedAt IS NOT NULL
+                       WHERE lastPlayedAt IS NOT NULL AND (position > 0 OR playedAt IS NOT NULL)
                        GROUP BY showID) AS listened ON listened.showID = show.id
                 WHERE show.followedAt IS NOT NULL
-                ORDER BY listened.plays DESC, listened.latestAt DESC
+                ORDER BY listened.plays DESC, listened.lastListen DESC
                 LIMIT ?
                 """, arguments: [limit])
         }

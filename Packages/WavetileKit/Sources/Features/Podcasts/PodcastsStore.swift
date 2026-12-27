@@ -206,7 +206,6 @@ final class PodcastsStore {
 
     // MARK: - Shows
 
-    /// Refreshes every followed show, then applies auto-download.
     /// Rebuilds Recommended for You when the user's taste changed or the picks are a day old.
     /// Overlapping calls share the in-flight work; a failure (offline) leaves the old picks.
     func refreshRecommendations(force: Bool = false) async {
@@ -237,6 +236,7 @@ final class PodcastsStore {
         }
     }
 
+    /// Refreshes every followed show, then applies auto-download and refreshes recommendations.
     func refreshAll() async {
         guard !isShutDown else { return }
         if let refreshTask {
@@ -254,6 +254,9 @@ final class PodcastsStore {
         defer { isRefreshing = false }
         _ = await fetcher.refreshAll()
         await autoDownload()
+        // Keeps Recommended for You fresh in the background (it only rebuilds when the user's
+        // taste changed or the picks are a day old), so its page rarely waits on the directory.
+        await refreshRecommendations()
     }
 
     /// Loads a show for its page: cached when fresh, otherwise fetched (followed or as a preview).

@@ -45,7 +45,7 @@ enum EpisodeList: String, CaseIterable, Hashable {
 
     var title: String {
         switch self {
-        case .latest: "Latest Episodes"
+        case .latest: "New Episodes"
         case .saved: "Saved"
         case .downloaded: "Downloaded"
         case .history: "Recently Played"
@@ -70,7 +70,7 @@ extension EnvironmentValues {
     /// Closes the player and opens a podcast route on the Podcasts tab's stack, or Home's when
     /// podcasts are off (the player sits above the tabs).
     @Entry var openPodcastRoute: (PodcastRoute) -> Void = { _ in }
-    /// The list episodes here are played from: `.latest` (the Latest Episodes list and shelves)
+    /// The list episodes here are played from: `.latest` (the New Episodes list and shelves)
     /// carries on into the next Latest episodes after Up Next (`PodcastsStore.play`).
     @Entry var episodePlaySource: EpisodeList? = nil
 }

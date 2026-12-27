@@ -3,7 +3,7 @@ import Podcasts
 import SwiftUI
 
 /// A horizontal row of episode cards: Latest Podcast Episodes on Home; Continue Listening and
-/// Latest Episodes on the Podcasts tab. The screen owns the data and only places a shelf when
+/// New Episodes on the Podcasts tab. The screen owns the data and only places a shelf when
 /// it has episodes.
 struct EpisodeShelf: View {
     @Environment(\.theme) private var theme

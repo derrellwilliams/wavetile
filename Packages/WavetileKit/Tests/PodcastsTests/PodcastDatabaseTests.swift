@@ -181,6 +181,38 @@ struct PodcastDatabaseTests {
         #expect(top == [feedURL, other], "two episodes beat one; a show never listened to is left out")
     }
 
+    @Test func topShowsBreakTiesByTheMostRecentListen() async throws {
+        let db = try PodcastDatabase.temporary()
+        let other = URL(string: "https://example.com/other.xml")!
+        _ = try await db.upsert(feed: feed([episode("a", daysAgo: 1)]), feedURL: feedURL, validators: nil, follow: true)
+        _ = try await db.upsert(feed: feed([episode("x", daysAgo: 1)]), feedURL: other, validators: nil, follow: true)
+        try await db.savePosition(episodeID: id("a"), position: 600, duration: 3600)
+        try await Task.sleep(for: .milliseconds(10))
+        try await db.savePosition(episodeID: PodcastID.episode(feedURL: other, guid: "x"), position: 600, duration: 3600)
+
+        let top = try await first(db.topShows(), in: db).map(\.show.feedURL)
+        #expect(top == [other, feedURL])
+    }
+
+    @Test func topShowsCountOnlyRealListensOnFollowedShows() async throws {
+        let db = try PodcastDatabase.temporary()
+        let preview = URL(string: "https://example.com/preview.xml")!
+        let backlog = URL(string: "https://example.com/backlog.xml")!
+        _ = try await db.upsert(feed: feed([episode("a", daysAgo: 1), episode("b", daysAgo: 2)]), feedURL: feedURL, validators: nil, follow: true)
+        _ = try await db.upsert(feed: feed([episode("p", daysAgo: 1)]), feedURL: preview, validators: nil, follow: false)
+        let old = (0 ..< 20).map { episode("old\($0)", daysAgo: Double($0 + 1)) }
+        let backlogShow = try await db.upsert(feed: feed(old), feedURL: backlog, validators: nil, follow: true).show
+        // A listen on a show that's only previewed, a cleared backlog, and a start under 5 s.
+        try await db.savePosition(episodeID: PodcastID.episode(feedURL: preview, guid: "p"), position: 600, duration: 3600)
+        try await db.markAllPlayed(showID: backlogShow.id)
+        try await db.savePosition(episodeID: id("b"), position: 3, duration: 3600)
+        #expect(try await first(db.topShows(), in: db).isEmpty)
+
+        try await db.savePosition(episodeID: id("a"), position: 600, duration: 3600)
+        let top = try await first(db.topShows(), in: db).map(\.show.feedURL)
+        #expect(top == [feedURL])
+    }
+
     @Test func unfollowedPreviewsAreCleanedUp() async throws {
         let db = try PodcastDatabase.temporary()
         _ = try await db.upsert(feed: feed([episode("a", daysAgo: 1)]), feedURL: feedURL, validators: nil, follow: false)
