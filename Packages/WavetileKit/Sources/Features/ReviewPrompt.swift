@@ -135,10 +135,10 @@ private struct ReviewPromptModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onChange(of: scenePhase, initial: true) { _, phase in
-                if phase == .active { prompt.sceneBecameActive() } else { prompt.sceneLeftForeground() }
+                if phase == .active { prompt.sceneBecameActive() } else { windowLeft() }
             }
-            // Signed out: scene changes stop arriving, so the on-screen clock restarts at sign-in.
-            .onDisappear { prompt.sceneLeftForeground() }
+            // The window closed: its scene changes stop arriving. (Sign-out restarts the clock itself.)
+            .onDisappear { windowLeft() }
             .task(id: prompt.isDue) {
                 guard prompt.isDue, (try? await Task.sleep(for: ReviewPrompt.delay)) != nil,
                       prompt.isDue, scenePhase == .active else { return }
@@ -148,6 +148,12 @@ private struct ReviewPromptModifier: ViewModifier {
                 prompt.didAsk()
                 requestReview()
             }
+    }
+
+    /// The app is still on screen while another window is: only the last one stops the clock.
+    private func windowLeft() {
+        let isOnScreen = UIApplication.shared.connectedScenes.contains { $0 is UIWindowScene && $0.activationState == .foregroundActive }
+        if !isOnScreen { prompt.sceneLeftForeground() }
     }
 
     /// A CarPlay scene is connected, or something is presented over the app's root.

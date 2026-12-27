@@ -38,6 +38,7 @@ struct PasswordSignInView: View {
                     .disabled(username.isEmpty || model.isWorking)
             }
             .padding(theme.spacing.screenInset)
+            .formWidth()
         }
         .themedBackground()
         .navigationTitle(model.server?.name ?? "Sign In")

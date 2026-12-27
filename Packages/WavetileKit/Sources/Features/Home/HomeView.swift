@@ -281,8 +281,7 @@ struct HomeView: View {
             .init(kind: .mostPlayed, albums: Fixtures.albums.reversed()),
             .init(kind: .recentlyAdded, albums: Array(Fixtures.albums.suffix(5))),
         ]), path: .constant(NavigationPath()), userName: Fixtures.session.userName)
-        .environment(signedIn.library)
-        .environment(signedIn.podcasts)
+        .previewEnvironment(signedIn)
     }
 }
 #endif

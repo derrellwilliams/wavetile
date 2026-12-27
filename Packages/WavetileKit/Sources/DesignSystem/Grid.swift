@@ -1,9 +1,18 @@
 import SwiftUI
 
 public extension EnvironmentValues {
-    /// The grid's content width: the window's width minus both screen insets. `RootView` measures
-    /// it once (`measuresGridContentWidth()`), so a span means the same width on every screen.
+    /// The grid's content width: the window's width inside its safe area (iPhone Duo's side bar is
+    /// outside it) minus both screen insets. `RootView` measures it once
+    /// (`measuresGridContentWidth()`), so a span means the same width on every screen.
     @Entry var gridContentWidth: CGFloat = 362
+    /// The window's height, for a sheet that must fit it. Zero until measured.
+    @Entry var windowHeight: CGFloat = 0
+
+    /// Whether this screen's bars run down the side of the screen: iPhone Duo's outer display, and
+    /// its inner one in landscape.
+    var hasSideBar: Bool {
+        if #available(iOS 27.1, *) { toolbarVerticalEdge != nil } else { false }
+    }
 }
 
 public extension View {
@@ -16,6 +25,11 @@ public extension View {
     /// square when `square` is set (covers).
     func gridSpan(_ columns: CGFloat, square: Bool = false) -> some View {
         modifier(GridSpan(columns: columns, square: square))
+    }
+
+    /// Caps a form or sign-in column at the grid's `formWidth` and centers it in the space it has.
+    func formWidth() -> some View {
+        modifier(FormWidth())
     }
 
     /// Caps running text at the grid's reading measure (`Grid.readingMeasure` characters of body
@@ -37,8 +51,8 @@ public extension View {
         modifier(CapCentered(style: style))
     }
 
-    /// Publishes this view's width, minus the screen insets, as `gridContentWidth`. Applied once,
-    /// at the root.
+    /// Publishes this view's width inside its safe area, minus the screen insets, as
+    /// `gridContentWidth`, and its height as `windowHeight`. Applied once, at the root.
     func measuresGridContentWidth() -> some View {
         modifier(GridContentWidthReader())
     }
@@ -111,18 +125,32 @@ private struct ReadingMeasure: ViewModifier {
     }
 }
 
-private struct GridContentWidthReader: ViewModifier {
+private struct FormWidth: ViewModifier {
     @Environment(\.theme) private var theme
-    @State private var width: CGFloat?
 
     func body(content: Content) -> some View {
         content
-            .environment(\.gridContentWidth, width.map { $0 - 2 * theme.spacing.screenInset } ?? EnvironmentValues().gridContentWidth)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .frame(maxWidth: theme.grid.formWidth)
+            .frame(maxWidth: .infinity)
     }
 }
 
-/// The grid drawn over the screen (debug `-gridOverlay`): the 14 columns inside the screen insets,
+private struct GridContentWidthReader: ViewModifier {
+    @Environment(\.theme) private var theme
+    @State private var window: CGSize?
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.gridContentWidth, window.map { $0.width - 2 * theme.spacing.screenInset } ?? EnvironmentValues().gridContentWidth)
+            .environment(\.windowHeight, window?.height ?? 0)
+            .onGeometryChange(for: CGSize.self) { proxy in
+                // `size` is already inside the safe area here; the height isn't wanted that way.
+                CGSize(width: proxy.size.width, height: proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom)
+            } action: { window = $0 }
+    }
+}
+
+/// The grid drawn over the screen (debug `-gridOverlay`): the columns inside the screen insets,
 /// and a line every module from the top of the safe area, darker every fifth.
 public struct GridOverlay: View {
     @Environment(\.theme) private var theme
@@ -137,7 +165,7 @@ public struct GridOverlay: View {
             let column = grid.columnWidth(in: content)
             let accent = theme.palette.accent
             Canvas { context, size in
-                for index in 0..<Int(grid.columns) {
+                for index in 0..<Int(grid.columns(in: content)) {
                     let x = inset + CGFloat(index) * (column + grid.gutter)
                     context.fill(Path(CGRect(x: x, y: 0, width: column, height: size.height)), with: .color(accent.opacity(0.08)))
                 }
@@ -164,9 +192,9 @@ public extension Theme.Grid {
     /// Space below a screen's last block: `tail` modules.
     var tailSpace: CGFloat { lines(tail) }
 
-    /// Columns for a vertical grid of covers `span` grid columns wide (`halfCover`: 2-up), in a
-    /// container already inset to the screen margins. Cells are separated by the gutter.
-    func coverColumns(_ span: CGFloat) -> [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: gutter, alignment: .top), count: max(1, Int(columns / span)))
+    /// Columns for a vertical grid of covers `span` grid columns wide (`halfCover`: 2-up, more in a
+    /// wider window), in a container already inset to the screen margins. Cells are separated by the gutter.
+    func coverColumns(_ span: CGFloat, in contentWidth: CGFloat) -> [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: gutter, alignment: .top), count: max(1, Int(columns(in: contentWidth) / span)))
     }
 }

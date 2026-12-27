@@ -21,8 +21,7 @@ struct AlbumDetailView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: theme.grid.lines(1)) {
-                VStack(spacing: theme.spacing.md) {
-                    ArtworkHero(artwork: model.artwork)
+                DetailHero(artwork: model.artwork) {
                     header
                     playButtons
                 }
@@ -37,7 +36,7 @@ struct AlbumDetailView: View {
             .padding(.bottom, theme.grid.tailSpace)
         }
         // Full-bleed art: no bar background or blur band under the navigation bar.
-        .detailPageChrome()
+        .detailPageChrome(bleedsWhenWide: false)
         .detailBarButtons {
             DownloadButton(collectionID: model.album.id) {
                 downloads.download(album: model.album, trackIDs: model.tracks.map(\.id))
@@ -58,7 +57,7 @@ struct AlbumDetailView: View {
                 Button("Start Radio", glyph: .radio) { actions.startRadio(from: model.album.id, store: store, player: player) }
                     .requiresServer()
             } label: {
-                TintedBarIcon(glyph: .more)
+                TintedBarIcon("More", glyph: .more)
             }
             .accessibilityLabel("More")
         }
@@ -186,8 +185,12 @@ struct AlbumDetailView: View {
 
 #if DEBUG
 #Preview {
-    NavigationStack {
-        AlbumDetailView(model: AlbumDetailModel(previewAlbum: Fixtures.albums[0], tracks: Fixtures.tracks))
+    let app = AppModel.preview()
+    if case let .signedIn(signedIn) = app.phase {
+        NavigationStack {
+            AlbumDetailView(model: AlbumDetailModel(previewAlbum: Fixtures.albums[0], tracks: Fixtures.tracks))
+        }
+        .previewEnvironment(signedIn)
     }
 }
 #endif

@@ -13,8 +13,6 @@ public struct CoverWall: View {
 
     /// Points per second: slow enough to sit behind a form.
     private static let speed = 10.0
-    /// One more than fits on each side of the three whole columns.
-    private static let columns = -1...3
     /// Covers in a column before it repeats: taller than any iPhone's wall.
     private static let rows = 7
     /// Where each column starts in its loop, as a share of it, so no two line up.
@@ -25,12 +23,15 @@ public struct CoverWall: View {
     public var body: some View {
         let side = theme.grid.span(theme.grid.mediumCover, in: contentWidth)
         let step = side + theme.grid.gutter
+        // One column off the left edge, then as many as reach the right one: three whole columns and
+        // part of a fourth on an iPhone in portrait, more in a wider window.
+        let columns = -1...max(0, Int((contentWidth + 2 * theme.spacing.screenInset) / step))
         // Takes the space it's given; the columns overflow it and are clipped.
         Color.clear
             .overlay(alignment: .topLeading) {
                 ZStack(alignment: .topLeading) {
-                    ForEach(Array(Self.columns), id: \.self) { column in
-                        let index = column - Self.columns.lowerBound
+                    ForEach(Array(columns), id: \.self) { column in
+                        let index = column - columns.lowerBound
                         Drift(
                             loop: step * CGFloat(Self.rows),
                             offset: Self.offsets[index % Self.offsets.count],

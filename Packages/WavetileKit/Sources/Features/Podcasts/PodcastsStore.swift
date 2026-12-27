@@ -135,6 +135,15 @@ final class PodcastsStore {
         observation.removeDuplicates().values(in: database.pool)
     }
 
+    /// A query's results right now, read on the main thread: for a screen's first frame, which
+    /// `observe` is too late for. Nil if the read fails.
+    func current<T: Sendable>(_ observation: GRDBObservation<T>) -> T? {
+        var result: T?
+        let reading = observation.start(in: database.pool, scheduling: .immediate) { Log.observationFailed($0) } onChange: { result = $0 }
+        reading.cancel()
+        return result
+    }
+
     /// Feeds a query's results to `update` until the task is cancelled: the first value as-is,
     /// later ones with `animation`. A failure is logged and the screen keeps its last values.
     func observe<T: Sendable & Equatable>(_ observation: GRDBObservation<T>, animation: Animation? = nil, update: (T) -> Void) async {
@@ -148,7 +157,7 @@ final class PodcastsStore {
     }
 
     /// Long-running: download badges, storage, resumed downloads, sync and a refresh when stale.
-    /// Run from a view `.task`.
+    /// Run once, by `SessionWork`.
     func run() async {
         async let states: Void = observeDownloads()
         async let bytes: Void = observeBytes()

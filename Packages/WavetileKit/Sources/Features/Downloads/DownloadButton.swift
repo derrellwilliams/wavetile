@@ -76,14 +76,23 @@ enum DownloadIndicator: Equatable {
 /// The download glyph for each state: download → progress ring → check, or a warning.
 /// Icon-only; `title` is what VoiceOver reads.
 struct DownloadIcon: View {
+    @Environment(\.barItemIsStandard) private var isStandard
     let state: DownloadIndicator
     let title: String
     /// Nil keeps the glyphs at their natural 24pt (toolbars); rows pass a smaller size.
     var size: CGFloat?
 
     var body: some View {
+        if isStandard {
+            // iPhone Duo's side bar picks: the icon in the bar, the title too in its overflow menu.
+            label
+        } else {
+            label.labelStyle(.iconOnly)
+        }
+    }
+
+    private var label: some View {
         Label { Text(title) } icon: { icon }
-            .labelStyle(.iconOnly)
             .contentTransition(.opacity)
     }
 

@@ -16,6 +16,8 @@ struct PodcastsView: View {
     @State private var latest: [EpisodeItem] = []
     @State private var recommended: [RecommendedShow] = []
     @State private var hasShows = true
+    /// The shelves were read for the first frame.
+    @State private var hasLoaded = false
     let reselects: Int
     /// Owned by the main tab view, so the player can open an episode or show here.
     @Binding var path: NavigationPath
@@ -37,7 +39,7 @@ struct PodcastsView: View {
             page
                 .tabRootChrome {
                     AddPodcastMenu(showAddFeed: $showAddFeed, showImporter: $showImporter)
-                    Button { showSettings = true } label: { TintedBarIcon(glyph: .settings) }
+                    Button { showSettings = true } label: { TintedBarIcon("Podcast Settings", glyph: .settings) }
                         .accessibilityLabel("Podcast Settings")
                 }
                 .podcastDestinations(zoom: zoom) { path.append($0) }
@@ -80,6 +82,7 @@ struct PodcastsView: View {
         }
         .accessibilityIdentifier(DebugFlags.instantRefresh ? "podcasts-refreshed-\(instantRefreshes)" : "")
         .onTabReselect(reselects, path: $path, scrollPosition: $scrollPosition) { refreshRequests += 1 }
+        .onAppear(perform: loadFirstFrame)
         // On the always-present scroll view: a task on a shelf that isn't shown never runs.
         .task { await observe(podcasts.database.continueListening()) { continueListening = $0 } }
         .task {
@@ -96,6 +99,18 @@ struct PodcastsView: View {
         .task { await podcasts.refreshRecommendations() }
         .sheet(isPresented: $showAddFeed) { AddFeedSheet() }
         .opmlImporter(isPresented: $showImporter, message: $importMessage)
+    }
+
+    /// The tab opens with its shelves in place. Without this the shortcuts show alone at the top
+    /// for a frame or two, then jump down when the shelves arrive.
+    private func loadFirstFrame() {
+        guard !hasLoaded else { return }
+        hasLoaded = true
+        let database = podcasts.database
+        continueListening = podcasts.current(database.continueListening()) ?? []
+        latest = podcasts.current(database.latestEpisodes(limit: 15)) ?? []
+        recommended = podcasts.current(database.recommendedShows()) ?? []
+        hasShows = podcasts.current(database.followedShows())?.isEmpty != true
     }
 
     private func refresh() async {
@@ -152,7 +167,7 @@ struct AddPodcastMenu: View {
             Button("Add Show by Link", glyph: .feed) { showAddFeed = true }
             Button("Import OPML", glyph: .download) { showImporter = true }
         } label: {
-            TintedBarIcon(glyph: .add)
+            TintedBarIcon("Add Podcast", glyph: .add)
         }
         .accessibilityLabel("Add Podcast")
     }

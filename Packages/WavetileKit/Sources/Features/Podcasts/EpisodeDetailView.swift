@@ -40,7 +40,7 @@ struct EpisodeDetailView: View {
                 Menu {
                     EpisodeMenu(item: item, includeGoToShow: false)
                 } label: {
-                    TintedBarIcon(glyph: .more)
+                    TintedBarIcon("More", glyph: .more)
                 }
                 .accessibilityLabel("More")
             }

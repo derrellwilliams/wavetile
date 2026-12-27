@@ -215,7 +215,7 @@ g = {t["name"]: t["value"] for t in grid}
 def span(columns, screen):
     """Width of `columns` grid columns on a screen `screen` points wide (`Grid.span`)."""
     content = screen - 2 * token["screenInset"]
-    column = (content - (g["columns"] - 1) * g["gutter"]) / g["columns"]
+    column = (content - (g["baseColumns"] - 1) * g["gutter"]) / g["baseColumns"]
     return columns * column + max(0, columns - 1) * g["gutter"]
 
 motion_src = read(DS / "Motion.swift")
@@ -384,10 +384,10 @@ anatomy = (
 WIDTHS = (375, 402, 440)
 FORMATS = [(t["name"], t["value"]) for t in grid if t["name"].endswith("Cover")]
 content = PHONE - 2 * token["screenInset"]
-column_w = (content - (g["columns"] - 1) * g["gutter"]) / g["columns"]
+column_w = (content - (g["baseColumns"] - 1) * g["gutter"]) / g["baseColumns"]
 columns_svg = "".join(
     f'<rect x="{token["screenInset"] + i * (column_w + g["gutter"]):.2f}" y="0" width="{column_w:.2f}" height="160" class="col"/>'
-    for i in range(int(g["columns"])))
+    for i in range(int(g["baseColumns"])))
 module_lines = "".join(f'<line x1="0" x2="{PHONE}" y1="{y}" y2="{y}" class="mod"/>' for y in range(0, 161, int(g["module"])))
 cover_bars = "".join(
     f'<rect x="{token["screenInset"]}" y="{176 + i * 28}" width="{span(c, PHONE):.2f}" height="20" class="cover"/>'

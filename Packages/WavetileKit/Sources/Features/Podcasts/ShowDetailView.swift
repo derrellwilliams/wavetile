@@ -362,11 +362,7 @@ struct AllShowsView: View {
 
     var body: some View {
         ScrollView {
-            LazyVGrid(
-                columns: theme.grid.coverColumns(theme.grid.halfCover),
-                alignment: .leading,
-                spacing: theme.grid.gutter
-            ) {
+            CoverGrid {
                 ForEach(shows) { summary in
                     NavigationLink(value: PodcastRoute.show(zoomRoute(summary.show))) {
                         ShowTile(title: summary.show.title, subtitle: summary.show.author, artworkURL: summary.show.artworkURL, newCount: summary.newCount)

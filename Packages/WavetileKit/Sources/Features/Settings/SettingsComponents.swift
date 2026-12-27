@@ -80,6 +80,10 @@ struct AvatarPicture: View {
             LazyImage(request: request) { state in
                 if let image = state.image {
                     image.resizable().scaledToFill()
+                } else if let cached = ImagePipeline.shared.cache[request] {
+                    // Loaded before: shown from the first frame, so the glyph doesn't flash when
+                    // a tab's bar builds its own copy.
+                    Image(uiImage: cached.image).resizable().scaledToFill()
                 } else {
                     // While loading or after a failure; the frame keeps the header from jumping.
                     glyph.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

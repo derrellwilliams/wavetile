@@ -7,12 +7,17 @@ import SwiftUI
 /// - Tap or drag the content to close; swipe in from `edge` to open while `edgeSwipeEnabled`.
 ///   For `.leading`, enable it only on root screens so it never fights the system back gesture.
 /// - The content gets rounded corners and dims as it slides; feel is tuned via `Theme.motion`.
+/// - Where the bars run down the side (iPhone Duo), the drawer slides over the content instead, which
+///   stays put: iOS picks the bar's side from where the content is, so moving it made the bar
+///   buttons jump between the side and the top on the way.
 /// - With VoiceOver, the hidden layer is removed from the accessibility tree, and the
 ///   two-finger "escape" gesture closes the drawer.
 public struct SideDrawer<Content: View, Drawer: View>: View {
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// The drawer covers the content rather than pushing it aside.
+    @Environment(\.hasSideBar) private var covers
     @Binding private var isOpen: Bool
     private let edge: HorizontalEdge
     private let edgeSwipeEnabled: Bool
@@ -51,14 +56,20 @@ public struct SideDrawer<Content: View, Drawer: View>: View {
                     drawer
                         .frame(width: width)
                         .frame(maxHeight: .infinity)
-                        // Subtle parallax: the drawer drifts in slower than the content.
-                        .offset(x: reduceMotion ? 0 : -direction * (1 - progress) * width * 0.25)
-                        .opacity(0.4 + 0.6 * progress)
+                        .background { if covers { theme.palette.background.ignoresSafeArea() } }
+                        .shadow(color: .black.opacity(covers ? 0.5 * progress : 0), radius: covers ? Self.shadowRadius : 0)
+                        .offset(x: drawerOffset(progress: progress, width: width))
+                        .opacity(covers ? 1 : 0.4 + 0.6 * progress)
                         .accessibilityHidden(!isOpen)
+                        // A moving value, not a second branch: folding with the drawer open keeps it.
+                        .zIndex(covers ? 1 : 0)
+                        // It's added already in place, so the slide is its transition; far enough
+                        // to take its shadow with it.
+                        .transition(covers ? .offset(x: -direction * (width + 2 * Self.shadowRadius)) : .opacity)
                 }
 
                 // Shapes ignore the safe area so the clip covers the status bar and tab bar regions too.
-                let card = RoundedRectangle(cornerRadius: theme.radius.sheet * progress, style: .continuous)
+                let card = RoundedRectangle(cornerRadius: covers ? 0 : theme.radius.sheet * progress, style: .continuous)
                 content
                     .frame(width: proxy.size.width, height: proxy.size.height)
                     .mask { card.ignoresSafeArea() }
@@ -72,8 +83,8 @@ public struct SideDrawer<Content: View, Drawer: View>: View {
                     }
                     // No blur radius while closed: a shadow on the whole tab view costs an extra
                     // render pass on every scrolling screen.
-                    .shadow(color: .black.opacity(0.5 * progress), radius: progress > 0 ? 24 : 0)
-                    .offset(x: offset)
+                    .shadow(color: .black.opacity(0.5 * progress), radius: progress > 0 && !covers ? Self.shadowRadius : 0)
+                    .offset(x: covers ? 0 : offset)
                     .accessibilityHidden(isOpen)
                     .gesture(dragGesture(width: width), isEnabled: isOpen)
                     .overlay(alignment: edge == .leading ? .leading : .trailing) {
@@ -101,12 +112,22 @@ public struct SideDrawer<Content: View, Drawer: View>: View {
         return raw
     }
 
+    /// Covering, the drawer comes in from past its edge with the finger. Under the content it only
+    /// drifts, slower than the content (a subtle parallax).
+    private func drawerOffset(progress: CGFloat, width: CGFloat) -> CGFloat {
+        // Never past its place: a rubber-banded pull would open a gap at the screen's edge.
+        if covers { return -direction * max(0, 1 - progress) * width }
+        return reduceMotion ? 0 : -direction * (1 - progress) * width * 0.25
+    }
+
+    private static var shadowRadius: CGFloat { 24 }
+
     /// +1 when content moves right to reveal a leading drawer, -1 for trailing.
     private var direction: CGFloat { edge == .leading ? 1 : -1 }
 
     /// Wider at accessibility text sizes so long words in the drawer don't break.
     private func drawerWidth(in total: CGFloat) -> CGFloat {
-        dynamicTypeSize.isAccessibilitySize ? total * 0.92 : min(340, total * 0.84)
+        dynamicTypeSize.isAccessibilitySize ? min(theme.grid.formWidth, total * 0.92) : min(340, total * 0.84)
     }
 
     private func dragGesture(width: CGFloat) -> some Gesture {

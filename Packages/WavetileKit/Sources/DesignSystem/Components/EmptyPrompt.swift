@@ -30,6 +30,7 @@ public struct EmptyPrompt: View {
                 .fixedSize(horizontal: false, vertical: true)
             if let button {
                 PrimaryButton(LocalizedStringKey(button), action: action)
+                    .frame(maxWidth: theme.grid.formWidth)
                     .padding(.top, theme.grid.lines(1))
             }
         }

@@ -32,8 +32,7 @@ struct ArtistDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: theme.grid.lines(1)) {
-                VStack(spacing: theme.spacing.md) {
-                    ArtworkHero(artwork: artwork)
+                DetailHero(artwork: artwork) {
                     Text(name)
                         .textStyle(.largeTitle)
                         .tracking(theme.typography.displayTracking)
@@ -64,14 +63,14 @@ struct ArtistDetailView: View {
             .padding(.bottom, theme.grid.tailSpace)
         }
         // Full-bleed art: no bar background or blur band under the navigation bar.
-        .detailPageChrome()
+        .detailPageChrome(bleedsWhenWide: false)
         .detailBarButtons {
             FavoriteButton(itemID: artistID)
             Menu {
                 Button("Start Radio", glyph: .radio) { actions.startRadio(from: artistID, store: store, player: player) }
                     .requiresServer()
             } label: {
-                TintedBarIcon(glyph: .more)
+                TintedBarIcon("More", glyph: .more)
             }
             .accessibilityLabel("More")
         }
@@ -113,11 +112,7 @@ struct ArtistDetailView: View {
                 .foregroundStyle(theme.palette.textPrimary)
                 .padding(.horizontal, theme.spacing.screenInset)
                 .accessibilityAddTraits(.isHeader)
-            LazyVGrid(
-                columns: theme.grid.coverColumns(theme.grid.halfCover),
-                alignment: .leading,
-                spacing: theme.grid.gutter
-            ) {
+            CoverGrid {
                 ForEach(albums) { album in
                     AlbumLink(album: album.summary, context: context)
                 }

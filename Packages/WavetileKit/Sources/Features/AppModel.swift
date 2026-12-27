@@ -8,6 +8,7 @@ import Persistence
 import Playback
 import Podcasts
 import PreviewSupport
+import SwiftUI
 
 /// Root app state: who is signed in, and the selected theme.
 @Observable
@@ -26,8 +27,25 @@ public final class AppModel {
         let podcasts: PodcastsStore
         let authorization: SessionAuthorization?
         let authorizationID: UUID
+        let work: SessionWork
 
         let signOut = SignOutState()
+
+        init(
+            session: ServerSession, library: LibraryStore, player: AudioPlayer, downloads: DownloadsStore,
+            podcasts: PodcastsStore, authorization: SessionAuthorization?, authorizationID: UUID
+        ) {
+            self.session = session
+            self.library = library
+            self.player = player
+            self.downloads = downloads
+            self.podcasts = podcasts
+            self.authorization = authorization
+            self.authorizationID = authorizationID
+            self.work = SessionWork(jobs: [{ await downloads.observe() }, { await podcasts.run() }]) {
+                WidgetBridge(player: player, library: library)
+            }
+        }
 
         /// Sign-out is under way or done. A sign-out that fails (a database wouldn't close) clears
         /// it, so the account that stays signed in keeps refreshing.
@@ -40,8 +58,8 @@ public final class AppModel {
     }
 
     public private(set) var phase: Phase = .launching
+    /// The server rejected the saved token. Each window says so and opens its own sign-in sheet.
     var needsReauthentication = false
-    var showsReauthentication = false
     private var authorization: SessionAuthorization?
     private(set) var authorizationID = UUID()
     public let auth: AuthService
@@ -123,7 +141,6 @@ public final class AppModel {
             try store.save(session, token: token)
             authorization?.replaceToken(token)
             needsReauthentication = false
-            showsReauthentication = false
             return
         }
         let signedIn = try makeSignedIn(session, token: token)
@@ -223,8 +240,11 @@ public final class AppModel {
             // landing at the next sign-in.
             reviewPrompt.cancel()
             signedIn.signOut.isActive = true
+            let wasWorking = signedIn.work.isRunning
+            signedIn.work.stop()
             guard await signedIn.podcasts.shutdown(), await signedIn.library.shutdown() else {
                 signedIn.signOut.isActive = false
+                if wasWorking { signedIn.work.start() }
                 return false
             }
             WidgetBridge.clear()
@@ -251,7 +271,8 @@ public final class AppModel {
         authorizationID = UUID()
         authorization = nil
         needsReauthentication = false
-        showsReauthentication = false
+        // The next sign-in starts its time on screen from zero.
+        reviewPrompt.sceneLeftForeground()
         store.clear()
         phase = .signedOut
         onLibraryVocabularyChanged?()
@@ -325,6 +346,20 @@ extension AppModel {
             model.phase = .signedOut
         }
         return model
+    }
+}
+
+extension View {
+    /// What `RootView` and `MainTabView` put in the environment, for a preview of one screen.
+    func previewEnvironment(_ signedIn: AppModel.SignedIn) -> some View {
+        measuresGridContentWidth()
+            .environment(signedIn.library)
+            .environment(signedIn.player)
+            .environment(signedIn.downloads)
+            .environment(signedIn.podcasts)
+            .environment(Connectivity.shared)
+            .environment(LibraryActions())
+            .preferredColorScheme(.dark)
     }
 }
 #endif

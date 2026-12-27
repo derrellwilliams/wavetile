@@ -22,11 +22,7 @@ struct PlaylistsView: View {
 
     var body: some View {
         ScrollView {
-            LazyVGrid(
-                columns: theme.grid.coverColumns(theme.grid.halfCover),
-                alignment: .leading,
-                spacing: theme.grid.gutter
-            ) {
+            CoverGrid {
                 ForEach(playlists) { playlist in
                     let sourceID = "library-playlist-\(playlist.id)"
                     NavigationLink(value: LibraryRoute.playlist(playlist, sourceID: sourceID)) {
@@ -75,7 +71,7 @@ struct PlaylistsView: View {
         .navigationTitle("Playlists")
         .coverImagePicker(itemID: $pickingCover, owner: .playlist)
         .listBar {
-            Button { showNew = true } label: { TintedBarIcon(glyph: .add) }
+            Button { showNew = true } label: { TintedBarIcon("New Playlist", glyph: .add) }
                 .requiresServer()
                 .accessibilityLabel("New Playlist")
         }
@@ -146,8 +142,7 @@ struct PlaylistDetailView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: theme.grid.lines(1)) {
-                VStack(spacing: theme.spacing.md) {
-                    ArtworkHero(artwork: store.cover(for: playlist, maxPixelWidth: 1320), fadesIntoPage: playlist.imageTag != nil)
+                DetailHero(artwork: store.cover(for: playlist, maxPixelWidth: 1320), fadesIntoPage: playlist.imageTag != nil) {
                     DetailHeader(playlist.name, metadata: "\(playlist.trackCount) songs · \(Duration.milliseconds(playlist.durationMs).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated)))")
                 }
 
@@ -176,7 +171,7 @@ struct PlaylistDetailView: View {
             .padding(.bottom, theme.grid.tailSpace)
         }
         // Full-bleed art: no bar background or blur band under the navigation bar.
-        .detailPageChrome()
+        .detailPageChrome(bleedsWhenWide: false)
         .detailBarButtons {
             DownloadButton(collectionID: playlist.id, canDownload: !items.isEmpty) {
                 downloads.download(playlist: playlist, trackIDs: tracks.map(\.id), albumIDs: tracks.compactMap(\.albumID))
@@ -195,7 +190,7 @@ struct PlaylistDetailView: View {
                 Button("Delete Playlist", glyph: .trash, role: .destructive) { confirmDelete = true }
                     .requiresServer()
             } label: {
-                TintedBarIcon(glyph: .more)
+                TintedBarIcon("More", glyph: .more)
             }
             .accessibilityLabel("More")
         }

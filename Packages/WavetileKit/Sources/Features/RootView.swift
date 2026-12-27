@@ -5,13 +5,15 @@ import UIKit
 /// App entry view: applies the theme and switches between sign-in and the main UI.
 public struct RootView: View {
     @ObserveInjection var inject
-    @Bindable var app: AppModel
+    var app: AppModel
     /// Covers the first moments after launch with the turning cube over the drifting waves,
     /// picking up from the launch image.
     @State private var showsSplash = true
     /// False from the moment the splash starts to fade: touches and VoiceOver go to the app, not
     /// to the splash still fading out over it.
     @State private var splashCovers = true
+    /// This window's sign-in-again sheet; another window keeps showing only the notice.
+    @State private var showsReauthentication = false
     #if DEBUG
     /// The stand-in app behind `-showSignIn`, made once (a `@State` default is rebuilt on every
     /// init). Signing in on it goes back to the real app.
@@ -38,14 +40,18 @@ public struct RootView: View {
         }
         .safeAreaInset(edge: .top) {
             if app.needsReauthentication {
-                Button("Session expired. Sign in again") { app.showsReauthentication = true }
+                Button("Session expired. Sign in again") { showsReauthentication = true }
                     .padding(app.theme.spacing.sm)
                     .frame(maxWidth: .infinity)
                     .background(app.theme.palette.surface)
             }
         }
-        .sheet(isPresented: $app.showsReauthentication) {
+        .sheet(isPresented: $showsReauthentication) {
             SignInFlow(app: app)
+        }
+        // Signed in again (here or in another window), or signed out.
+        .onChange(of: app.needsReauthentication) { _, needed in
+            if !needed { showsReauthentication = false }
         }
         .overlay {
             if showsSplash {

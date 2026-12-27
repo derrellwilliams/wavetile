@@ -2,9 +2,12 @@ import AVKit
 import DesignSystem
 import Playback
 import Podcasts
+import PreviewSupport
 import SwiftUI
 
-/// Full player. Presented as a sheet so swipe-down dismisses it, zooming out of the mini player.
+/// Full player. Presented as a sheet so swipe-down dismisses it, zooming out of the mini player;
+/// full screen in a wide window (iPhone Duo's inner display), with the art and the controls on
+/// either side of the fold.
 /// Episodes swap the music controls for podcast ones: skip back/forward, speed, sleep timer
 /// and chapters.
 struct NowPlayingView: View {
@@ -12,6 +15,9 @@ struct NowPlayingView: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.gridContentWidth) private var gridContentWidth
+    @Environment(\.windowHeight) private var windowHeight
+    @Environment(\.hasSideBar) private var hasSideBar
     @Environment(\.openPodcastRoute) private var openPodcastRoute
     @Environment(\.openLibraryRoute) private var openLibraryRoute
     @Environment(AudioPlayer.self) private var player
@@ -23,35 +29,24 @@ struct NowPlayingView: View {
     @State private var chapters: [Chapter] = []
     /// The playing song's artist and album pages, when the library has them.
     @State private var songRoutes = SongRoutes()
-    /// The content's natural height; the sheet is sized to it. Starts from the last height
-    /// measured, kept across launches, so even the first open after launch starts at its size
-    /// instead of opening tall and settling down while the zoom lands.
-    @State private var contentHeight: CGFloat = Self.lastHeight
-    private static let lastHeightKey = "nowPlayingContentHeight"
-    private static var lastHeight: CGFloat {
-        get { CGFloat(UserDefaults.standard.double(forKey: lastHeightKey)) }
-        set { UserDefaults.standard.set(Double(newValue), forKey: lastHeightKey) }
+    /// This view's own width: a sheet opened before the phone unfolded is narrower than the window.
+    @State private var width: CGFloat?
+    /// The controls' height under the art, for fitting the art above them on a short display.
+    @State private var controlsHeight: CGFloat = 0
+    /// The content's natural height per window width; the sheet is sized to it.
+    @State private var heights = PlayerHeights()
+
+    private var isWide: Bool {
+        theme.grid.isWide(width.map { $0 - 2 * theme.spacing.screenInset } ?? gridContentWidth)
     }
 
     private var isEpisode: Bool { player.current?.isEpisode == true }
 
     var body: some View {
-        // Fixed spacing, with the sheet sized to fit; scrolls only when large text makes it taller
-        // than the screen (instead of squeezing and clipping the text).
-        ScrollView {
-            content
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-                    // Ignores sub-point jitter so the sheet only resizes for a real change.
-                    guard abs(height - contentHeight) > 1 else { return }
-                    contentHeight = height
-                    Self.lastHeight = height
-                }
-        }
-        .scrollIndicators(.hidden)
-        .scrollBounceBehavior(.basedOnSize)
-        // The artwork starts at the sheet's top edge.
-        .ignoresSafeArea(.container, edges: .top)
-        .presentationDetents(contentHeight > 0 ? [.height(contentHeight)] : [.large])
+        let contentHeight = heights[gridContentWidth]
+        layout
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .presentationDetents(contentHeight > 0 && !isWide ? [.height(contentHeight)] : [.large])
         .background(theme.palette.background.ignoresSafeArea())
         .debugGridOverlay()
         .sheet(isPresented: $showQueue) {
@@ -69,6 +64,47 @@ struct NowPlayingView: View {
         // A sync can add the album or artist after the song started.
         .onChange(of: store.isSyncing) { _, syncing in if !syncing { loadSongRoutes() } }
         .enableInjection()
+    }
+
+    @ViewBuilder private var layout: some View {
+        if #available(iOS 27.1, *), isWide {
+            // Art first: on the left when the fold runs down the screen, on top when it runs across,
+            // which leaves the controls on the half that lies flat when the phone is propped up.
+            ArrangementView {
+                artwork(cornerRadius: theme.radius.artwork)
+                    .aspectRatio(1, contentMode: .fit)
+                    .padding(theme.spacing.screenInset)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } secondary: {
+                ScrollView {
+                    controls.formWidth()
+                }
+                .defaultScrollAnchor(.center, for: .alignment)
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize)
+            }
+            .arrangementViewStyle(.split)
+            .overlay(alignment: .topLeading) { closeButton }
+        } else {
+            // Fixed spacing, with the sheet sized to fit; scrolls only when large text makes it taller
+            // than the screen (instead of squeezing and clipping the text).
+            ScrollView {
+                content
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[gridContentWidth] = $0 }
+            }
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
+            // The artwork starts at the sheet's top edge.
+            .ignoresSafeArea(.container, edges: .top)
+        }
+    }
+
+    /// The art's height where the full square and the controls don't both fit: iPhone Duo closed,
+    /// which is nearly as wide as it is tall. Cropped by at most a quarter; past that the page scrolls.
+    private var fittedArtHeight: CGFloat? {
+        guard hasSideBar, let width, controlsHeight > 0, windowHeight > 0 else { return nil }
+        let room = windowHeight - controlsHeight
+        return room < width ? max(room, width * 0.75) : nil
     }
 
     private func loadChapters() async {
@@ -109,8 +145,18 @@ struct NowPlayingView: View {
     /// playback controls, then the secondary controls in a capsule.
     private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
-            artwork
+            artwork(cornerRadius: 0)
+                .frame(width: fittedArtHeight == nil ? nil : width, height: fittedArtHeight == nil ? nil : width)
+                .frame(height: fittedArtHeight)
+                .clipped()
                 .overlay(alignment: .topLeading) { closeButton }
+            controls
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { controlsHeight = $0 }
+        }
+    }
+
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: theme.grid.lines(1)) {
                 info
                 Scrubber(chapterStarts: chapters.map(\.start))
@@ -236,7 +282,7 @@ struct NowPlayingView: View {
     /// what's playing reads in the info block and the queue is in the capsule.
     private var closeButton: some View {
         Button { dismiss() } label: {
-            TintedBarIcon(glyph: .dismiss)
+            TintedBarIcon("Close", glyph: .dismiss)
         }
         .buttonStyle(.pressable)
         .accessibilityLabel("Close")
@@ -245,11 +291,12 @@ struct NowPlayingView: View {
     }
 
     /// Square and edge to edge. No shadow or paused "breathing": the art is the sheet's top, not a card on it.
-    private var artwork: some View {
+    /// (In a wide window it is a card, in its own half of the screen.)
+    private func artwork(cornerRadius: CGFloat) -> some View {
         let artworkID = player.current?.podcast?.artworkURL?.absoluteString ?? player.current?.albumID
         // Stacked, so the outgoing and incoming art crossfade in place.
         return ZStack {
-            ArtworkView(store.artwork(for: player.current, maxPixelWidth: 1200), cornerRadius: 0)
+            ArtworkView(store.artwork(for: player.current, maxPixelWidth: 1200), cornerRadius: cornerRadius)
                 .id(artworkID)
                 .transition(.blurFade)
         }
@@ -733,6 +780,31 @@ extension [Chapter] {
     }
 }
 
+/// Now Playing's natural height for each window width (iPhone Duo has more than one). Kept across
+/// launches, so even the first open after launch starts at its size instead of opening tall and
+/// settling down while the zoom lands.
+private struct PlayerHeights {
+    private var measured: [Int: CGFloat] = [:]
+
+    subscript(width: CGFloat) -> CGFloat {
+        get {
+            if let height = measured[Int(width)] { return height }
+            let defaults = UserDefaults.standard
+            // Before iPhone Duo support (1.0.5) there was one height, for the one window width.
+            let saved = defaults.double(forKey: Self.key(width))
+            return CGFloat(saved > 0 ? saved : defaults.double(forKey: "nowPlayingContentHeight"))
+        }
+        set {
+            // Ignores sub-point jitter so the sheet only resizes for a real change.
+            guard abs(newValue - self[width]) > 1 else { return }
+            measured[Int(width)] = newValue
+            UserDefaults.standard.set(Double(newValue), forKey: Self.key(width))
+        }
+    }
+
+    private static func key(_ width: CGFloat) -> String { "nowPlayingContentHeight-\(Int(width))" }
+}
+
 /// The playing song's artist and album pages, and the in-text link URLs that stand for them.
 private struct SongRoutes {
     static let artistURL = URL(string: "wavetile-player:artist")!
@@ -741,3 +813,19 @@ private struct SongRoutes {
     var artist: LibraryRoute?
     var album: LibraryRoute?
 }
+
+#if DEBUG
+#Preview {
+    let app = AppModel.preview()
+    if case let .signedIn(signedIn) = app.phase {
+        NowPlayingView()
+            .previewEnvironment(signedIn)
+            .task {
+                signedIn.player.canStream = { _ in true }
+                signedIn.player.play(Fixtures.tracks.map { track in
+                    QueuedTrack(trackID: track.id, title: track.title, artist: track.artist, albumTitle: Fixtures.albums[0].title, albumID: Fixtures.albums[0].id, duration: track.duration)
+                })
+            }
+    }
+}
+#endif

@@ -21,11 +21,7 @@ struct AlbumGridView: View {
 
     var body: some View {
         ScrollView {
-            LazyVGrid(
-                columns: theme.grid.coverColumns(theme.grid.halfCover),
-                alignment: .leading,
-                spacing: theme.grid.gutter
-            ) {
+            CoverGrid {
                 ForEach(albums) { album in
                     AlbumLink(album: album.summary)
                 }
@@ -48,7 +44,7 @@ struct AlbumGridView: View {
                     Text("Recently Added").tag(LibraryDatabase.AlbumSort.recentlyAdded)
                 }
             } label: {
-                TintedBarIcon(glyph: .sort)
+                TintedBarIcon("Sort", glyph: .sort)
             }
             .accessibilityLabel("Sort")
         }

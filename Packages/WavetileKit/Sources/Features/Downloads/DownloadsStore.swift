@@ -299,7 +299,7 @@ final class DownloadsStore {
         self.downloadedTrackIDs = (try? library.database.downloadedTrackIDsNow()) ?? []
     }
 
-    /// Long-running: keeps `downloadedTrackIDs`, `available` and `totalBytes` live. Run from a view `.task`.
+    /// Long-running: keeps `downloadedTrackIDs`, `available` and `totalBytes` live. Run once, by `SessionWork`.
     func observe() async {
         async let ids: Void = observeTrackIDs()
         async let bytes: Void = observeBytes()

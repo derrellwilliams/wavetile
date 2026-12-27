@@ -67,12 +67,61 @@ public struct DetailSubtitle: View {
     }
 }
 
+/// The top of an album, artist, playlist or collection page: `ArtworkHero` edge to edge with the
+/// title block and buttons under it. In a wide window (iPhone Duo's inner display), where that art
+/// would fill the screen, it's a spotlight cover on the margin with the block beside it.
+public struct DetailHero<Content: View>: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.gridContentWidth) private var contentWidth
+    private let artwork: ArtworkSource
+    private let fadesIntoPage: Bool
+    private let content: Content
+
+    /// `content` insets itself to the screen margins, as `DetailHeader` does.
+    public init(artwork: ArtworkSource, fadesIntoPage: Bool = true, @ViewBuilder content: () -> Content) {
+        self.artwork = artwork
+        self.fadesIntoPage = fadesIntoPage
+        self.content = content()
+    }
+
+    public var body: some View {
+        let isWide = theme.grid.isWide(contentWidth)
+        let layout = isWide
+            ? AnyLayout(HStackLayout(alignment: .bottom, spacing: 0))
+            : AnyLayout(VStackLayout(spacing: theme.spacing.md))
+        layout {
+            // One branch per shape for the art only: the block keeps its identity when the phone folds.
+            if isWide {
+                ArtworkView(artwork, cornerRadius: theme.radius.artwork)
+                    .gridSpan(theme.grid.spotlightCover, square: true)
+                    .padding(.leading, theme.spacing.screenInset)
+            } else {
+                ArtworkHero(artwork: artwork, fadesIntoPage: fadesIntoPage)
+            }
+            VStack(spacing: theme.spacing.md) { content }
+        }
+        .padding(.top, isWide ? theme.grid.headSpace : 0)
+    }
+}
+
 extension View {
-    /// Chrome for a scrolling detail page that starts with `ArtworkHero`: the art runs under
-    /// the navigation bar with no bar background or edge blur.
-    public func detailPageChrome() -> some View {
-        scrollIndicators(.hidden)
-            .ignoresSafeArea(edges: .top)
+    /// Chrome for a scrolling detail page that starts with artwork: the art runs under the
+    /// navigation bar with no bar background or edge blur. A page that starts with `DetailHero`
+    /// passes `bleedsWhenWide: false`: in a wide window its art starts below the bar.
+    public func detailPageChrome(bleedsWhenWide: Bool = true) -> some View {
+        modifier(DetailPageChrome(bleedsWhenWide: bleedsWhenWide))
+    }
+}
+
+private struct DetailPageChrome: ViewModifier {
+    @Environment(\.theme) private var theme
+    @Environment(\.gridContentWidth) private var contentWidth
+    let bleedsWhenWide: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .scrollIndicators(.hidden)
+            .ignoresSafeArea(edges: bleedsWhenWide || !theme.grid.isWide(contentWidth) ? .top : [])
             .scrollEdgeEffectHidden(true, for: .top)
             .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
             .themedBackground()

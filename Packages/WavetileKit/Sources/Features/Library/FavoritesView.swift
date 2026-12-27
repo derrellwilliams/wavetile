@@ -89,11 +89,7 @@ struct FavoritesView: View {
     }
 
     private var albumGrid: some View {
-        LazyVGrid(
-            columns: theme.grid.coverColumns(theme.grid.halfCover),
-            alignment: .leading,
-            spacing: theme.grid.gutter
-        ) {
+        CoverGrid {
             ForEach(albums) { album in
                 AlbumLink(album: album.summary, context: "favorites")
             }

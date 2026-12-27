@@ -21,11 +21,7 @@ struct CollectionsView: View {
 
     var body: some View {
         ScrollView {
-            LazyVGrid(
-                columns: theme.grid.coverColumns(theme.grid.halfCover),
-                alignment: .leading,
-                spacing: theme.grid.gutter
-            ) {
+            CoverGrid {
                 ForEach(collections) { collection in
                     let sourceID = "library-collection-\(collection.id)"
                     NavigationLink(value: LibraryRoute.collection(collection, sourceID: sourceID)) {
@@ -72,7 +68,7 @@ struct CollectionsView: View {
         .navigationTitle("Collections")
         .coverImagePicker(itemID: $pickingCover, owner: .collection)
         .listBar {
-            Button { showNew = true } label: { TintedBarIcon(glyph: .add) }
+            Button { showNew = true } label: { TintedBarIcon("New Collection", glyph: .add) }
                 .requiresServer()
                 .accessibilityLabel("New Collection")
         }
@@ -139,18 +135,13 @@ struct CollectionDetailView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                VStack(spacing: theme.spacing.md) {
-                    ArtworkHero(artwork: store.cover(for: collection, maxPixelWidth: 1320), fadesIntoPage: collection.imageTag != nil)
+                DetailHero(artwork: store.cover(for: collection, maxPixelWidth: 1320), fadesIntoPage: collection.imageTag != nil) {
                     DetailHeader(collection.name, metadata: "\(collection.albumCount) album\(collection.albumCount == 1 ? "" : "s")")
                 }
                 if loaded, albums.isEmpty {
                     emptyState
                 }
-                LazyVGrid(
-                    columns: theme.grid.coverColumns(theme.grid.halfCover),
-                    alignment: .leading,
-                    spacing: theme.grid.gutter
-                ) {
+                CoverGrid {
                     ForEach(albums) { album in
                         AlbumLink(album: album.summary, context: "collection", onRemoveFromCollection: {
                             Task {
@@ -170,7 +161,7 @@ struct CollectionDetailView: View {
             .padding(.bottom, theme.grid.tailSpace)
         }
         // Full-bleed art: no bar background or blur band under the navigation bar.
-        .detailPageChrome()
+        .detailPageChrome(bleedsWhenWide: false)
         .detailBarButtons {
             DownloadButton(collectionID: collection.id, canDownload: !albums.isEmpty) {
                 let trackIDs = (try? store.database.trackIDs(collectionID: collection.id)) ?? []
@@ -190,7 +181,7 @@ struct CollectionDetailView: View {
                 Button("Delete Collection", glyph: .trash, role: .destructive) { confirmDelete = true }
                     .requiresServer()
             } label: {
-                TintedBarIcon(glyph: .more)
+                TintedBarIcon("More", glyph: .more)
             }
             .accessibilityLabel("More")
         }

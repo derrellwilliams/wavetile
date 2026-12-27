@@ -59,7 +59,7 @@ struct DownloadedView: View {
                     Button("Remove All Downloads", glyph: .trash, role: .destructive) { confirmRemoveAll = true }
                         .disabled(showsPodcasts ? episodes.isEmpty : collections.isEmpty)
                 } label: {
-                    TintedBarIcon(glyph: .more)
+                    TintedBarIcon("More", glyph: .more)
                 }
                 .accessibilityLabel("More")
             }
@@ -111,11 +111,7 @@ struct DownloadedView: View {
             if collectionsLoaded, collections.isEmpty {
                 EmptyPrompt("No Downloaded Music Yet", message: "Download any album or playlist to play it without a connection.")
             } else {
-                LazyVGrid(
-                    columns: theme.grid.coverColumns(theme.grid.halfCover),
-                    alignment: .leading,
-                    spacing: theme.grid.gutter
-                ) {
+                CoverGrid {
                     ForEach(collections) { item in
                         tile(item)
                             // Removing a download fades the tile out; the rest slide into place.

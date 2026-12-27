@@ -87,7 +87,6 @@ struct ReauthenticationTests {
             try app.didSignIn(wrongAccount, token: "synthetic-wrong")
         }
         #expect(store.load()?.token == "synthetic-expired")
-        app.showsReauthentication = true
         try app.didSignIn(session, token: "synthetic-renewed")
         guard case let .signedIn(after) = app.phase else { Issue.record("Lost session"); return }
         #expect(before.library === after.library)
@@ -97,8 +96,9 @@ struct ReauthenticationTests {
         #expect(FileManager.default.fileExists(atPath: file.path))
         #expect(store.load()?.token == "synthetic-renewed")
         #expect(!app.needsReauthentication)
-        #expect(!app.showsReauthentication)
+        after.work.start()
         await app.signOut()
+        #expect(!before.work.isRunning)
         #expect(throws: (any Error).self) { try before.library.database.pool.read { _ in () } }
     }
 }

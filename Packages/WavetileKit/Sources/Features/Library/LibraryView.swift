@@ -40,11 +40,7 @@ struct LibraryView: View {
                             .padding(.top, theme.grid.sectionSpace)
                             .padding(.bottom, theme.spacing.lg)
                             .accessibilityAddTraits(.isHeader)
-                        LazyVGrid(
-                            columns: theme.grid.coverColumns(theme.grid.halfCover),
-                            alignment: .leading,
-                            spacing: theme.grid.gutter
-                        ) {
+                        CoverGrid {
                             ForEach(recentlyAdded) { album in
                                 AlbumLink(album: album.summary, context: "library-recent")
                             }

@@ -7,6 +7,7 @@ import SwiftUI
 /// only fades into the page below it. Used on episode pages, where full-width show art read too big.
 public struct ArtworkSpotlight: View {
     @Environment(\.theme) private var theme
+    @Environment(\.hasSideBar) private var hasSideBar
     private let artwork: ArtworkSource
     /// A fixed size, or nil for the spotlight cover (10 of 14 grid columns, centered).
     private let size: CGFloat?
@@ -30,8 +31,9 @@ public struct ArtworkSpotlight: View {
             .modifier(SpotlightSize(size: size))
             .shadow(color: .black.opacity(0.35), radius: 20, y: 10)
             // Clears the status bar and the navigation bar's buttons (the page runs under them),
-            // with room to breathe below the grouped toolbar actions: six modules.
-            .padding(.top, theme.grid.lines(6))
+            // with room to breathe below the grouped toolbar actions: six modules. Two where the
+            // bars are at the side and there's nothing above the art to clear.
+            .padding(.top, theme.grid.lines(hasSideBar ? 2 : 6))
             .padding(.bottom, theme.grid.sectionSpace)
             .frame(maxWidth: .infinity)
             // Extends below the view so the fade can be long without pushing the title down.

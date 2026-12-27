@@ -261,7 +261,9 @@ public struct Theme: Sendable, Identifiable, Hashable {
     /// sub-unit: spacing inside a component is whole sub-units, spacing between blocks whole
     /// modules. Horizontally, the content width (screen − 2 × `screenInset`) is split into 14
     /// columns with one 12pt gutter. 14 is 7 halved: a 4-column cover leaves 3½ on screen, and a
-    /// 7-column one makes a 2-up grid. Covers come in four formats that each span whole columns;
+    /// 7-column one makes a 2-up grid. A wider window gets more columns, 7 at a time, not wider
+    /// ones: iPhone Duo's inner display has 21 in portrait (3-up) and 28 in landscape (4-up), so
+    /// covers stay about the size they are on every iPhone. Covers come in four formats that each span whole columns;
     /// shelves and grids pick one, never an ad-hoc size. `.gridSpan(_:)` turns a span into a
     /// width; `-gridOverlay` (debug) draws the columns and module lines.
     public struct Grid: Sendable, Equatable {
@@ -270,8 +272,13 @@ public struct Theme: Sendable, Identifiable, Hashable {
         public var module: CGFloat = 20
         /// The sub-unit for space inside a component (`Spacing`): a fifth of the module.
         public var subUnit: CGFloat = 4
-        /// Columns across the content width.
-        public var columns: CGFloat = 14
+        /// Columns across the content width of an iPhone in portrait, and the fewest there are
+        /// (`columns(in:)`).
+        public var baseColumns: CGFloat = 14
+        /// Wider windows gain columns in this step: one more half cover per row.
+        public var columnStep: CGFloat = 7
+        /// A column and its gutter on the largest iPhone, which wider windows keep to.
+        public var columnPitch: CGFloat = 29.4
         /// The one horizontal gap: between columns, tiles in a shelf and cells in a grid. A grid
         /// with captions adds the caption block to its row gap (the caption sits in the tile).
         public var gutter: CGFloat = 12
@@ -298,13 +305,26 @@ public struct Theme: Sendable, Identifiable, Hashable {
         /// Longest line of running text, in characters (about 10 words). On iPhone in portrait the
         /// content width is shorter than this, so it binds only on wider windows.
         public var readingMeasure: CGFloat = 66
+        /// Widest a form or sign-in column gets, 28 modules: past it, a row's title and its value
+        /// are too far apart to read as one line. Binds only on wider windows.
+        public var formWidth: CGFloat = 560
 
         /// `n` whole modules.
         public func lines(_ n: CGFloat) -> CGFloat { n * module }
 
+        /// Columns across a content width: 14, and 7 more each time another half cover fits.
+        public func columns(in contentWidth: CGFloat) -> CGFloat {
+            max(baseColumns, columnStep * ((contentWidth + gutter) / columnPitch / columnStep).rounded())
+        }
+
+        /// Whether a content width has room for more than an iPhone's columns (iPhone Duo's inner
+        /// display). Pages set art beside their title instead of above it.
+        public func isWide(_ contentWidth: CGFloat) -> Bool { columns(in: contentWidth) > baseColumns }
+
         /// Width of one column for a content width.
         public func columnWidth(in contentWidth: CGFloat) -> CGFloat {
-            max(0, (contentWidth - (columns - 1) * gutter) / columns)
+            let columns = columns(in: contentWidth)
+            return max(0, (contentWidth - (columns - 1) * gutter) / columns)
         }
 
         /// Width of `span` columns and the gutters between them.

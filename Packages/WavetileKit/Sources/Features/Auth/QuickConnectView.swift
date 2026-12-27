@@ -33,7 +33,7 @@ struct QuickConnectView: View {
                 .buttonStyle(.text)
             }
             .padding(theme.spacing.screenInset)
-            .frame(maxWidth: .infinity)
+            .formWidth()
         }
         .themedBackground()
         .navigationTitle(model.server?.name ?? "")

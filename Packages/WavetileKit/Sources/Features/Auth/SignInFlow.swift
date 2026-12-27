@@ -30,6 +30,7 @@ struct SignInFlow: View {
                         }
                         .padding(.top, theme.grid.lines(1))
                         .padding(.horizontal, theme.spacing.screenInset)
+                        .formWidth()
                         // Its full height first, so the wall shrinks and the text never truncates.
                         .fixedSize(horizontal: false, vertical: true)
                     }
@@ -228,11 +229,12 @@ private extension SignInFlow {
 }
 
 #Preview {
-    SignInFlow(app: .preview(signedIn: false)).preferredColorScheme(.dark)
+    SignInFlow(app: .preview(signedIn: false)).measuresGridContentWidth().preferredColorScheme(.dark)
 }
 
 #Preview("Light") {
     SignInFlow(app: .preview(signedIn: false))
+        .measuresGridContentWidth()
         .environment(\.theme, .light)
         .preferredColorScheme(.light)
 }
@@ -242,6 +244,7 @@ private extension SignInFlow {
         SignInFlow(app: .preview(signedIn: false))
         Color.gray.frame(height: 300) // grid-lint: allow (a keyboard's height, less the bottom safe area)
     }
+    .measuresGridContentWidth()
     .preferredColorScheme(.dark)
 }
 
@@ -249,6 +252,6 @@ private extension SignInFlow {
     let model = SignInModel(app: .preview(signedIn: false))
     model.addressText = "music.example.com"
     model.errorMessage = "No Jellyfin server found at that address."
-    return SignInFlow(model: model).preferredColorScheme(.dark)
+    return SignInFlow(model: model).measuresGridContentWidth().preferredColorScheme(.dark)
 }
 #endif
