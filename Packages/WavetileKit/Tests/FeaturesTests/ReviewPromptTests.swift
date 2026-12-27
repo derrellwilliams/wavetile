@@ -20,6 +20,8 @@ import Testing
         return ReviewPrompt(defaults: defaults, version: version, calendar: calendar, now: { clock.now })
     }
 
+    private let window = UUID()
+
     /// Suites made by this test, removed when it ends so runs leave nothing behind.
     private var suites: [String] = []
 
@@ -33,7 +35,7 @@ import Testing
 
     /// Two minutes on screen, so only the rule under test decides.
     private func settle(_ prompt: ReviewPrompt, _ clock: Clock) {
-        prompt.sceneBecameActive()
+        prompt.windowBecameActive(window)
         clock.advance(seconds: ReviewPrompt.minimumTimeOnScreen)
     }
 
@@ -47,7 +49,7 @@ import Testing
 
     @Test func newListenerIsNeverAsked() {
         let clock = Clock(), prompt = makePrompt(clock, defaults: freshDefaults())
-        prompt.sceneBecameActive()
+        prompt.windowBecameActive(window)
         clock.advance(seconds: 600)
         prompt.didListen(finished: true)
         #expect(!prompt.isDue)
@@ -61,7 +63,7 @@ import Testing
         prompt.didListen(finished: true)
         #expect(!prompt.isDue)
         // Just opened: too soon.
-        prompt.sceneBecameActive()
+        prompt.windowBecameActive(window)
         clock.advance(seconds: 30)
         prompt.didListen(finished: true)
         #expect(!prompt.isDue)
@@ -70,7 +72,26 @@ import Testing
         prompt.didListen(finished: true)
         #expect(prompt.isDue)
         // Leaving the app cancels it.
-        prompt.sceneLeftForeground()
+        prompt.windowLeft(window)
+        #expect(!prompt.isDue)
+    }
+
+    /// Two windows (iPhone Duo): only the last one leaving counts as leaving the app.
+    @Test func theClockRunsWhileAnyWindowIsOnScreen() {
+        let clock = Clock(), prompt = makePrompt(clock, defaults: freshDefaults())
+        listenDaily(prompt, clock, days: 21)
+        let second = UUID()
+        prompt.windowBecameActive(window)
+        prompt.windowBecameActive(second)
+        clock.advance(seconds: ReviewPrompt.minimumTimeOnScreen)
+        prompt.windowLeft(window)
+        prompt.didListen(finished: true)
+        #expect(prompt.isDue)
+        prompt.windowLeft(second)
+        #expect(!prompt.isDue)
+        // Back again: the two minutes start over.
+        prompt.windowBecameActive(window)
+        prompt.didListen(finished: true)
         #expect(!prompt.isDue)
     }
 

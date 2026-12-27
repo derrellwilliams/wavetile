@@ -272,7 +272,7 @@ public final class AppModel {
         authorization = nil
         needsReauthentication = false
         // The next sign-in starts its time on screen from zero.
-        reviewPrompt.sceneLeftForeground()
+        reviewPrompt.signedOut()
         store.clear()
         phase = .signedOut
         onLibraryVocabularyChanged?()

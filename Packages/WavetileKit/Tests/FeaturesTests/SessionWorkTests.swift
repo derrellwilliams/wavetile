@@ -1,5 +1,6 @@
 import Testing
 @testable import Features
+@testable import Playback
 
 /// Two windows (iPhone Duo) share one account: its work runs once, and sign-out can stop and restart it.
 @MainActor
@@ -7,6 +8,7 @@ struct SessionWorkTests {
     private final class Counter {
         var started = 0
         var cancelled = 0
+        var widgetsMade = 0
     }
 
     private func makeWork(_ counter: Counter) -> SessionWork {
@@ -14,7 +16,7 @@ struct SessionWorkTests {
             counter.started += 1
             while !Task.isCancelled { try? await Task.sleep(for: .seconds(60)) }
             counter.cancelled += 1
-        }], widgets: { fatalError("Not used here") })
+        }], widgets: { counter.widgetsMade += 1; return nil })
     }
 
     private func settle(until done: () -> Bool) async {
@@ -30,6 +32,27 @@ struct SessionWorkTests {
         try? await Task.sleep(for: .milliseconds(50))
         #expect(counter.started == 1)
         work.stop()
+    }
+
+    /// Making them is what resets a widget left on "playing" by a killed app, so it can't wait for
+    /// the first song.
+    @Test func startingMakesTheWidgetsOnce() {
+        let counter = Counter()
+        let work = makeWork(counter)
+        #expect(counter.widgetsMade == 0)
+        work.start()
+        work.start()
+        _ = work.widgets
+        #expect(counter.widgetsMade == 1)
+        work.stop()
+    }
+
+    @Test func oneWindowShowsEachOfflineNotice() {
+        let work = makeWork(Counter())
+        let first = AudioPlayer.OfflineNotice(), second = AudioPlayer.OfflineNotice()
+        #expect(work.claim(first))
+        #expect(!work.claim(first))
+        #expect(work.claim(second))
     }
 
     @Test func stoppingCancelsAndAFailedSignOutStartsAgain() async {

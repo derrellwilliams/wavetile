@@ -34,6 +34,8 @@ final class ReviewPrompt {
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let calendar: Calendar
     @ObservationIgnored private var onScreenSince: Date?
+    /// The windows on screen now (iPhone Duo can show two): the clock stops when the last one leaves.
+    @ObservationIgnored private var activeWindows: Set<UUID> = []
 
     private enum Key {
         static let firstUse = "reviewPrompt.firstUse"
@@ -55,12 +57,25 @@ final class ReviewPrompt {
         if defaults.object(forKey: Key.firstUse) == nil { defaults.set(now(), forKey: Key.firstUse) }
     }
 
-    func sceneBecameActive() {
+    func windowBecameActive(_ window: UUID) {
+        activeWindows.insert(window)
         if onScreenSince == nil { onScreenSince = now() }
     }
 
-    /// Inactive (Control Center, a call, the app switcher) counts as leaving: the clock restarts.
-    func sceneLeftForeground() {
+    /// Inactive (Control Center, a call, the app switcher) counts as leaving: with no other window
+    /// on screen, the clock restarts.
+    func windowLeft(_ window: UUID) {
+        activeWindows.remove(window)
+        if activeWindows.isEmpty { restartClock() }
+    }
+
+    /// Signed out: the next account's time on screen starts at its own sign-in.
+    func signedOut() {
+        activeWindows = []
+        restartClock()
+    }
+
+    private func restartClock() {
         onScreenSince = nil
         isDue = false
     }
@@ -129,16 +144,18 @@ extension View {
 
 private struct ReviewPromptModifier: ViewModifier {
     let prompt: ReviewPrompt
+    /// Names this window to `prompt`.
+    @State private var window = UUID()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.requestReview) private var requestReview
 
     func body(content: Content) -> some View {
         content
             .onChange(of: scenePhase, initial: true) { _, phase in
-                if phase == .active { prompt.sceneBecameActive() } else { windowLeft() }
+                if phase == .active { prompt.windowBecameActive(window) } else { prompt.windowLeft(window) }
             }
             // The window closed: its scene changes stop arriving. (Sign-out restarts the clock itself.)
-            .onDisappear { windowLeft() }
+            .onDisappear { prompt.windowLeft(window) }
             .task(id: prompt.isDue) {
                 guard prompt.isDue, (try? await Task.sleep(for: ReviewPrompt.delay)) != nil,
                       prompt.isDue, scenePhase == .active else { return }
@@ -148,12 +165,6 @@ private struct ReviewPromptModifier: ViewModifier {
                 prompt.didAsk()
                 requestReview()
             }
-    }
-
-    /// The app is still on screen while another window is: only the last one stops the clock.
-    private func windowLeft() {
-        let isOnScreen = UIApplication.shared.connectedScenes.contains { $0 is UIWindowScene && $0.activationState == .foregroundActive }
-        if !isOnScreen { prompt.sceneLeftForeground() }
     }
 
     /// A CarPlay scene is connected, or something is presented over the app's root.

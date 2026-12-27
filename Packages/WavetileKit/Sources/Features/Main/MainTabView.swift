@@ -47,7 +47,7 @@ struct MainTabView: View {
         self.app = app
         self.signedIn = signedIn
         let home = HomeModel(library: signedIn.library.api, database: signedIn.library.database, userID: signedIn.session.userID)
-        home.onRecentlyPlayed = { [weak work = signedIn.work] albums in work?.widgets.recentsChanged(albums) }
+        home.onRecentlyPlayed = { [weak work = signedIn.work] albums in work?.widgets?.recentsChanged(albums) }
         home.isSigningOut = { signedIn.isShuttingDown }
         _home = State(initialValue: home)
     }
@@ -130,7 +130,7 @@ struct MainTabView: View {
         .tabBarMinimizeBehavior(.never)
         .onChange(of: signedIn.player.current?.queueID) {
             // With two windows both say so; the second call finds nothing new.
-            signedIn.work.widgets.playerChanged()
+            signedIn.work.widgets?.playerChanged()
             home.albumStartedPlaying(signedIn.player.current?.albumID)
             signedIn.podcasts.playerChanged()
         }
@@ -147,10 +147,13 @@ struct MainTabView: View {
             .environment(signedIn.podcasts)
         }
         .opmlImporter(isPresented: $showOPMLImporter, message: $opmlMessage)
-        .onChange(of: signedIn.player.isPlaying) { signedIn.work.widgets.playerChanged() }
+        .onChange(of: signedIn.player.isPlaying) { signedIn.work.widgets?.playerChanged() }
         // Something that isn't downloaded was played offline (a row, Play, the queue, or a dropped stream).
-        .onChange(of: signedIn.player.offlineNotice) { _, notice in
-            if notice != nil, scenePhase == .active { actions.showOffline() }
+        .onChange(of: signedIn.player.offlineNotice) { showOfflineNotice() }
+        // One that came while the app was locked or behind Control Center: it says why the music
+        // stopped, so it's shown on return, unless something plays again.
+        .onChange(of: scenePhase) {
+            if !signedIn.player.isPlaying { showOfflineNotice() }
         }
         .onOpenURL(perform: openLink)
         .onChange(of: signedIn.player.hasQueue) { _, hasQueue in
@@ -167,6 +170,12 @@ struct MainTabView: View {
         NowPlayingView()
             .presentationBackground(theme.palette.background)
             .navigationTransition(.zoom(sourceID: "miniPlayer", in: playerZoom))
+    }
+
+    /// Shown once, by a window that's active.
+    private func showOfflineNotice() {
+        guard scenePhase == .active, let notice = signedIn.player.offlineNotice, signedIn.work.claim(notice) else { return }
+        actions.showOffline()
     }
 
     private func openPlayer() {
@@ -365,7 +374,7 @@ enum DebugFlags {
     static let openSection = UserDefaults.standard.string(forKey: "openSection").flatMap(LibrarySection.init)
     /// `-askForReview` skips `ReviewPrompt`'s waits: the next finished song asks for a rating.
     static let askForReview = ProcessInfo.processInfo.arguments.contains("-askForReview")
-    /// `-gridOverlay` draws the layout grid (14 columns, 20pt module lines) over the app and Now Playing.
+    /// `-gridOverlay` draws the layout grid (14 columns, more in a wider window; 20pt module lines) over the app and Now Playing.
     static let gridOverlay = ProcessInfo.processInfo.arguments.contains("-gridOverlay")
     /// `-instantRefresh` makes a Podcasts refresh finish at once without the network, and counts them
     /// in the page's accessibility identifier (`podcasts-refreshed-2`) for the UI test.

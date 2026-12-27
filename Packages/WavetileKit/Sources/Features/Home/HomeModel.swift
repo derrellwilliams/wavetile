@@ -59,9 +59,11 @@ final class HomeModel {
     private let library: LibraryClient?
     private let database: LibraryDatabase?
     /// Albums the user removed from Recently Played. Local only: Jellyfin's play history and
-    /// counts are untouched, and playing the album again brings it back.
+    /// counts are untouched, and playing the album again brings it back. Always read from storage:
+    /// each window has its own model, and a copy kept here would undo the other window's changes.
     private var hiddenRecents: Set<String> {
-        didSet { UserDefaults.standard.set(Array(hiddenRecents), forKey: hiddenRecentsKey) }
+        get { Set(UserDefaults.standard.stringArray(forKey: hiddenRecentsKey) ?? []) }
+        set { UserDefaults.standard.set(Array(newValue), forKey: hiddenRecentsKey) }
     }
     @ObservationIgnored private let hiddenRecentsKey: String
     /// Visits (a minute or more on Home) that have shown the welcome card, per account.
@@ -87,7 +89,6 @@ final class HomeModel {
         self.library = library
         self.database = database
         hiddenRecentsKey = Self.hiddenRecentsKey(userID)
-        hiddenRecents = Set(UserDefaults.standard.stringArray(forKey: hiddenRecentsKey) ?? [])
         welcomeVisitsKey = Self.welcomeVisitsKey(userID)
         welcomeVisits = UserDefaults.standard.integer(forKey: welcomeVisitsKey)
         loadLocal()
@@ -144,6 +145,7 @@ final class HomeModel {
             shelves.removeAll { $0.kind != .recentlyAdded }
             return
         }
+        let hiddenRecents = hiddenRecents
         if let index = shelves.firstIndex(where: { $0.kind == .recentlyPlayed }) {
             shelves[index].albums.removeAll { hiddenRecents.contains($0.id) }
             if shelves[index].albums.isEmpty { shelves.remove(at: index) }
@@ -174,7 +176,6 @@ final class HomeModel {
         self.library = nil
         self.database = nil
         self.hiddenRecentsKey = ""
-        self.hiddenRecents = []
         self.welcomeVisitsKey = ""
         self.welcomeVisits = 0
         self.shelves = previewShelves

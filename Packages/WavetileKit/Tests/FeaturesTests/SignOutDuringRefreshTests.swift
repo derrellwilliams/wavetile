@@ -97,6 +97,19 @@ struct SignOutDuringRefreshTests {
         #expect(widgetUpdates == 1)
     }
 
+    /// Two windows, each with its own Home: neither undoes what the other removed.
+    @Test func albumsRemovedInTwoWindowsBothStayHidden() throws {
+        let userID = "two-windows-\(UUID().uuidString)", key = "hiddenRecentlyPlayed.\(userID)"
+        defer { UserDefaults.standard.removeObject(forKey: key) }
+        let first = HomeModel(library: library, database: try .temporary(), userID: userID)
+        let second = HomeModel(library: library, database: try .temporary(), userID: userID)
+        first.removeFromRecentlyPlayed("x")
+        second.removeFromRecentlyPlayed("y")
+        #expect(Set(UserDefaults.standard.stringArray(forKey: key) ?? []) == ["x", "y"])
+        first.albumStartedPlaying("y")
+        #expect(UserDefaults.standard.stringArray(forKey: key) == ["x"])
+    }
+
     @Test func homeSendsNothingOnceSignOutBegins() async throws {
         let home = HomeModel(library: library, database: try .temporary(), userID: session.userID)
         home.isSigningOut = { true }
