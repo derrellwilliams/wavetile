@@ -150,9 +150,22 @@ final class DuoTests: XCTestCase {
             Thread.sleep(forTimeInterval: 1)
         }
         for tab in ["Search", "Home", "Podcasts", "Downloads", "Music", "Search", "Music"] {
-            app.buttons[tab].firstMatch.tap()
+            tapTab(app, tab)
             Thread.sleep(forTimeInterval: 1.5)
         }
+    }
+
+    /// A tab, not a same-named button on the page (Search's Music and Podcasts scopes). On an iPhone,
+    /// Search focuses its field and the keyboard collapses the tab bar to one button: its Close
+    /// brings the tabs back first. In a side bar there's no tab bar to query, so any button will do.
+    @MainActor private func tapTab(_ app: XCUIApplication, _ name: String) {
+        let close = app.buttons["Close"].firstMatch
+        if app.keyboards.firstMatch.exists, close.exists {
+            close.tap()
+            _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 3)
+        }
+        let inTabBar = app.tabBars.buttons[name].firstMatch
+        (inTabBar.waitForExistence(timeout: 2) ? inTabBar : app.buttons[name].firstMatch).tap()
     }
 
     @MainActor func testTour() {
