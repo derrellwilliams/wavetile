@@ -739,7 +739,8 @@ Branch `duo`, iPhone Duo simulator (iOS 27.1, demo server) and iPhone 18 Pro Max
 | Now Playing: closed, open, partly folded in both orientations | Pass: artwork and controls on either side of the fold; the player stays up through folding, opening and rotating |
 | Recent searches | Fixed on every iPhone: iOS drew the list in its own colors (white in Light) without the title and filter; it's now part of the page |
 | Sign out while playing, relaunch, sign back in, twice (`testSignOutAndBackIn`) | Pass |
-| Package tests | 285 of 285 (`build/pkg-6.xcresult`) |
+| iPhone 17e (iOS 27.0, 390 points wide, demo server) | Pass at normal and largest text: every main screen, both settings screens, sign-out twice, recent searches (`build/17e-2.xcresult`) |
+| Package tests | 285 of 285 after the review fixes (`build/pkg-7.xcresult`) |
 | 18 Pro Max | Screens unchanged at normal size apart from Search; 13 of 13 UI tests that don't write to the account passed before the last label and Search edits |
 
-Not checked: two Wavetile windows side by side (skipped by the user), folding on hardware, smaller iPhones, iOS 26, and widgets and CarPlay with this build. Known: podcast tile captions truncate at the largest text sizes, on every iPhone.
+Not checked: two Wavetile windows side by side (skipped by the user), folding on hardware, iOS 26, and widgets and CarPlay with this build. Known: podcast tile captions truncate at the largest text sizes, on every iPhone.

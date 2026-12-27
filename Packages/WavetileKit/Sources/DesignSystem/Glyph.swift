@@ -130,6 +130,8 @@ public struct TintedIconLabelStyle: LabelStyle {
 
         var body: some View {
             if dynamicTypeSize.isAccessibilitySize {
+                // Unlike a `Label`, a stack would have VoiceOver read the icon's name and then the title.
+                let icon = icon.accessibilityHidden(true)
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: theme.spacing.md) {
                         icon

@@ -37,6 +37,7 @@ struct SearchView: View {
     /// Driven by `onTabReselect`: a tab tap scrolls to the top.
     @State private var scrollPosition = ScrollPosition(edge: .top)
     @State private var recents = RecentSearches()
+    @FocusState private var isFieldFocused: Bool
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -75,6 +76,7 @@ struct SearchView: View {
         }
         // Scoped to this tab's stack so the field doesn't leak into other tabs' navigation bars.
         .searchable(text: $text, prompt: prompt)
+        .searchFocused($isFieldFocused)
         // Keeps the bar (title, profile, wave) while searching, like every other tab; iOS hides it by default.
         .searchPresentationToolbarBehavior(.avoidHidingContent)
         .onSubmit(of: .search) { recents.add(text) }
@@ -145,14 +147,17 @@ struct SearchView: View {
     private var allResults: some View {
         List {
             recentSection
-            musicSections
-            PodcastLocalSections(results: podcastResults, part: .shows)
-            if !appleShows.isEmpty {
-                Section("Apple Podcasts") {
-                    ForEach(appleShows) { DirectoryShowRow(show: $0) }
+            // The last results outlive the text by a moment: not under the recent searches.
+            if !trimmedText.isEmpty {
+                musicSections
+                PodcastLocalSections(results: podcastResults, part: .shows)
+                if !appleShows.isEmpty {
+                    Section("Apple Podcasts") {
+                        ForEach(appleShows) { DirectoryShowRow(show: $0) }
+                    }
                 }
+                PodcastLocalSections(results: podcastResults, part: .episodes)
             }
-            PodcastLocalSections(results: podcastResults, part: .episodes)
         }
         .listStyle(.plain)
         .scrollDismissesKeyboard(.immediately)
@@ -173,7 +178,12 @@ struct SearchView: View {
         if trimmedText.isEmpty, !recents.queries.isEmpty {
             Section {
                 ForEach(recents.queries, id: \.self) { query in
-                    Button { text = query } label: {
+                    Button {
+                        text = query
+                        recents.add(query)
+                        // The keyboard would cover the results.
+                        isFieldFocused = false
+                    } label: {
                         Label(query, glyph: .history)
                             .labelStyle(.tintedIcon)
                             .textStyle(.body)
@@ -202,7 +212,7 @@ struct SearchView: View {
     private var musicResults: some View {
         List {
             recentSection
-            musicSections
+            if !trimmedText.isEmpty { musicSections }
         }
             .listStyle(.plain)
             .scrollDismissesKeyboard(.immediately)

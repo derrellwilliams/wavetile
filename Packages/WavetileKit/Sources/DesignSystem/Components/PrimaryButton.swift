@@ -121,6 +121,7 @@ public extension ButtonStyle where Self == TextButtonStyle {
 /// `isFilled` makes it solid, for the sign-in screens.
 public struct PrimaryButton: View {
     @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private let title: LocalizedStringKey
     private let glyph: Glyph?
     private let isWorking: Bool
@@ -159,9 +160,9 @@ public struct PrimaryButton: View {
                     Text(title)
                         // Always a style: without one the title takes its container's font (13pt in a form's footer).
                         .textStyle(progress == nil ? .body : .monoBody)
-                        // Shrinks a little rather than truncating in a crowded row or at large text sizes.
+                        // Shrinks a little rather than truncating in a crowded row, and more at accessibility text sizes.
                         .lineLimit(1)
-                        .minimumScaleFactor(0.6)
+                        .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 0.6 : 0.8)
                 }
                 .opacity(isWorking ? 0 : 1)
                 if isWorking {

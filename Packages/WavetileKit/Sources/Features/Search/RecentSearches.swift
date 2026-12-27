@@ -14,20 +14,23 @@ final class RecentSearches {
     }
 
     init() {
-        queries = UserDefaults.standard.stringArray(forKey: Self.key) ?? []
+        queries = Self.stored
     }
+
+    /// Changes start from what's stored: another window (iPhone Duo can show two) may have changed it since.
+    private static var stored: [String] { UserDefaults.standard.stringArray(forKey: key) ?? [] }
 
     /// Moves `query` to the top, replacing an earlier entry that differs only in case.
     func add(_ query: String) {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return }
-        var updated = queries.filter { $0.caseInsensitiveCompare(query) != .orderedSame }
+        var updated = Self.stored.filter { $0.caseInsensitiveCompare(query) != .orderedSame }
         updated.insert(query, at: 0)
         queries = Array(updated.prefix(Self.limit))
     }
 
     func remove(_ query: String) {
-        queries.removeAll { $0 == query }
+        queries = Self.stored.filter { $0 != query }
     }
 
     func clear() {

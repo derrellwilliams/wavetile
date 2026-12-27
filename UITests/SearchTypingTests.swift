@@ -17,7 +17,8 @@ final class SearchTypingTests: XCTestCase {
         XCTAssertEqual(field.value as? String, "moon")
     }
 
-    /// A submitted search is listed while the field is empty, and tapping it searches again.
+    /// A submitted search is listed while the field is empty, and tapping it searches again and puts the
+    /// keyboard away. Uses a new search each run, and removes it after.
     @MainActor func testRecentSearchFillsTheField() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-tab", "search"]
@@ -27,21 +28,25 @@ final class SearchTypingTests: XCTestCase {
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
-        field.typeText("ben\n")
+        let query = "ben\(Int.random(in: 1000...9999))"
+        field.typeText(query + "\n")
         app.terminate()
 
         app.launch()
-        let recent = app.buttons["ben"].firstMatch
+        let recent = app.buttons[query].firstMatch
         XCTAssertTrue(recent.waitForExistence(timeout: 10), "The search isn't listed as recent")
         XCTAssertTrue(app.staticTexts["Recent Searches"].exists)
+        app.searchFields.firstMatch.tap()
         recent.tap()
-        XCTAssertEqual(app.searchFields.firstMatch.value as? String, "ben")
+        XCTAssertEqual(app.searchFields.firstMatch.value as? String, query)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "The keyboard covers the results")
         XCTAssertTrue(app.staticTexts["Recent Searches"].waitForNonExistence(timeout: 3), "Recent searches stay up with a search typed")
-        let results = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        results.lifetime = .keepAlways
-        add(results)
-        // Long enough for `simctl io screenshot`, the only way to see iPhone Duo's inner display.
-        Thread.sleep(forTimeInterval: 3)
+
+        app.searchFields.firstMatch.buttons.firstMatch.tap()
+        XCTAssertTrue(recent.waitForExistence(timeout: 3), "Clearing the field doesn't bring recent searches back")
+        recent.swipeLeft()
+        app.buttons["Remove"].firstMatch.tap()
+        XCTAssertTrue(recent.waitForNonExistence(timeout: 3))
     }
 
     @MainActor func testSongMenuGoesToAlbum() throws {

@@ -1,7 +1,8 @@
 import XCTest
 
 /// iPhone Duo: every main screen on whichever display is in use, for looking through after a layout
-/// change. Skipped on iPhones without a hinge. Signs in to Jellyfin's public demo server when the
+/// change. Also runs on iPhone 17e, for the smallest screen; skipped on other iPhones, whose simulator
+/// may hold a real account. Signs in to Jellyfin's public demo server when the
 /// simulator has no session, so it runs on a fresh Duo.
 ///
 /// Tests can't fold the iOS 27.1 simulator ("Setting hinge angle is unsupported on this device"):
@@ -31,7 +32,8 @@ final class DuoTests: XCTestCase {
     private static let episode = ["-tab", "podcasts", "-enablePodcasts", "-followFeed", "https://feeds.npr.org/510289/podcast.xml", "-openLatestEpisode"]
 
     @MainActor override func setUp() async throws {
-        guard #available(iOS 27.1, *), XCUIDevice.shared.hinge != nil else { throw XCTSkip("Needs iPhone Duo") }
+        let device = ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"] ?? ""
+        try XCTSkipUnless(["iPhone Duo", "iPhone 17e"].contains(device), "Needs the iPhone Duo or iPhone 17e simulator")
     }
 
     @MainActor private func launch(_ arguments: [String]) -> XCUIApplication {
@@ -171,6 +173,9 @@ final class DuoTests: XCTestCase {
     @MainActor func testSettingsLargestText() {
         let extra = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         let drawer = launch(["-openSettings"] + extra)
+        // One name each for VoiceOver: "Server, …", not "Server, Server, …".
+        let doubled = NSPredicate(format: "label BEGINSWITH 'Server, Server' OR label BEGINSWITH 'Sign Out, '")
+        XCTAssertFalse(drawer.descendants(matching: .any).matching(doubled).firstMatch.exists)
         page(drawer, "settings", pages: 5)
         drawer.terminate()
 
