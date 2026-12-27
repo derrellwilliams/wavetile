@@ -75,6 +75,7 @@ public struct DetailSubtitle: View {
 public struct DetailHero<Content: View>: View {
     @Environment(\.theme) private var theme
     @Environment(\.gridContentWidth) private var contentWidth
+    @Environment(\.spreadLeadInset) private var spreadLeadInset
     private let artwork: ArtworkSource
     private let fadesIntoPage: Bool
     private let content: Content
@@ -101,6 +102,7 @@ public struct DetailHero<Content: View>: View {
                 ArtworkHero(artwork: artwork, fadesIntoPage: fadesIntoPage)
             }
             VStack(spacing: theme.spacing.md) { content }
+                .padding(.leading, spreadLeadInset)
         }
         .padding(.top, isWide ? theme.grid.headSpace : 0)
     }
@@ -121,8 +123,8 @@ private struct DetailPageChrome: ViewModifier {
     let bleedsWhenWide: Bool
 
     func body(content: Content) -> some View {
-        // A spread's leading page has the hero again, so it runs to the top too.
-        let bleeds = bleedsWhenWide || !theme.grid.isWide(contentWidth) || theme.grid.isSpread(contentWidth)
+        // A spread's leading page bleeds on its own (`DetailSpread`); its other page stays clear.
+        let bleeds = !theme.grid.isSpread(contentWidth) && (bleedsWhenWide || !theme.grid.isWide(contentWidth))
         content
             .scrollIndicators(.hidden)
             .ignoresSafeArea(edges: bleeds ? .top : [])

@@ -128,7 +128,7 @@ struct EpisodeDetailView: View {
     /// and transcript on the other.
     private func content(_ item: EpisodeItem) -> some View {
         let isSpread = theme.grid.isSpread(gridContentWidth)
-        return DetailSpread {
+        return DetailSpread(leadBleeds: false) {
             VStack(spacing: theme.spacing.md) {
                 // A smaller square over a blur of the art; full-width show art read too big here.
                 ArtworkSpotlight(artwork: .unsized(item.artworkURL, maxPixelWidth: 720))

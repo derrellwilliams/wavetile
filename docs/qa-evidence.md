@@ -760,5 +760,8 @@ Album, playlist, collection, artist and episode pages split at the fold on the i
 | Package tests | 288 of 288, no runtime warnings (`build/duo-spread-pkg-3.xcresult`) |
 | Package tests after the hero change, Duo | 288 of 288; one runtime warning inside GRDB's `Pool` (QoS inversion, third-party) (`build/duo-spread-pkg-4.xcresult`) |
 | `DuoTests`, inner landscape, build before the hero change | 9 of 9, no runtime warnings (`build/duo-spread-tour.xcresult`) |
+| `DuoTests`, inner landscape, committed build (fa6221d) | 9 of 9, no runtime warnings (`build/duo-spread-tour-2.xcresult`) |
+| Code review (medium) fixes, album page inner landscape (preview) | Pass: the right page starts below the bars (only the left page runs under the top), the title and buttons clear the left corner while the art reaches the edge |
+| Package tests after the review fixes | 288 of 288, no runtime warnings (`build/duo-spread-pkg-5.xcresult`) |
 
 Not checked: episode, artist, playlist and collection pages on screen (no previews; same component as the album page), the side bar in landscape on the simulator (Device Hub pose needed), real folding, the outer Now Playing art card (previews draw bars on top, so it needs the closed simulator).

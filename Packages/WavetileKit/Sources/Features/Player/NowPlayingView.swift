@@ -59,7 +59,8 @@ struct NowPlayingView: View {
     private enum InlinePanel { case queue, chapters }
 
     /// A sheet's binding while the lists are sheets. When the phone unfolds with one open, it
-    /// moves into the art's half: the sheet closes without clearing the flag.
+    /// moves into the art's half: the sheet closes without clearing the flag. Folding closes a
+    /// panel (`onChange(of: panelsInline)`) rather than opening a sheet nobody asked for.
     private func sheetBinding(_ flag: Binding<Bool>) -> Binding<Bool> {
         Binding(
             get: { flag.wrappedValue && !panelsInline },
@@ -85,6 +86,12 @@ struct NowPlayingView: View {
         }
     }
 
+    /// The current chapter's label only ever shows the list (the Chapters button toggles it).
+    private func showChaptersList() {
+        showQueue = false
+        showChapters = true
+    }
+
     var body: some View {
         let contentHeight = heights[gridContentWidth]
         layout
@@ -107,6 +114,12 @@ struct NowPlayingView: View {
             loadSongRoutes()
             // Chapters beside the art are the last episode's; the sheet keeps its own behavior.
             if panelsInline { showChapters = false }
+        }
+        .onChange(of: panelsInline) { _, inline in
+            if !inline {
+                showQueue = false
+                showChapters = false
+            }
         }
         // A sync can add the album or artist after the song started.
         .onChange(of: store.isSyncing) { _, syncing in if !syncing { loadSongRoutes() } }
@@ -297,7 +310,7 @@ struct NowPlayingView: View {
                 .textStyle(.lead)
                 .foregroundStyle(theme.palette.textSecondary)
                 if isEpisode {
-                    CurrentChapterLabel(chapters: chapters) { openChapters() }
+                    CurrentChapterLabel(chapters: chapters) { showChaptersList() }
                 }
             }
             .animation(theme.motion.smooth, value: player.errorMessage)
@@ -344,8 +357,6 @@ struct NowPlayingView: View {
         openPodcastRoute(destination == .episode ? .episode(id: item.id) : .show(ShowRoute(item.show)))
     }
 
-    /// Close only, using the same circle treatment as the navigation bar buttons;
-    /// what's playing reads in the info block and the queue is in the capsule.
     /// The queue or chapters in the art's half: a title clear of Close, a button back to the
     /// art, and the same list as the sheet. Picking a chapter keeps it open, with that chapter lit.
     private func panel(_ panel: InlinePanel) -> some View {
@@ -382,6 +393,8 @@ struct NowPlayingView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
+    /// Close only, using the same circle treatment as the navigation bar buttons;
+    /// what's playing reads in the info block and the queue is in the capsule.
     private var closeButton: some View {
         Button { dismiss() } label: {
             TintedBarIcon("Close", glyph: .dismiss)

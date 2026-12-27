@@ -8,21 +8,26 @@ import SwiftUI
 public struct DetailSpread<Lead: View, Rest: View>: View {
     @Environment(\.theme) private var theme
     @Environment(\.gridContentWidth) private var contentWidth
+    @Environment(\.layoutDirection) private var layoutDirection
     private let alignment: HorizontalAlignment
     private let spacing: CGFloat?
+    private let leadBleeds: Bool
     private let lead: Lead
     private let rest: Rest
 
     /// `alignment` and `spacing` are the column's (nil spacing is one module), and each page's
-    /// in a spread.
+    /// in a spread. `leadBleeds` (a lead that starts with `DetailHero`) runs the leading page's art
+    /// to the screen's left edge, as Apple Music's does.
     public init(
         alignment: HorizontalAlignment = .center,
         spacing: CGFloat? = nil,
+        leadBleeds: Bool = true,
         @ViewBuilder lead: () -> Lead,
         @ViewBuilder rest: () -> Rest
     ) {
         self.alignment = alignment
         self.spacing = spacing
+        self.leadBleeds = leadBleeds
         self.lead = lead()
         self.rest = rest()
     }
@@ -36,8 +41,7 @@ public struct DetailSpread<Lead: View, Rest: View>: View {
                         .padding(.bottom, theme.grid.tailSpace)
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                .modifier(SpreadPage(estimate: pageEstimate))
-                .modifier(LeadingEdgeBleed())
+                .modifier(SpreadPage(estimate: pageEstimate, bleed: bleedsLeading ? [.top, .leading] : .top))
             } secondary: {
                 ScrollView {
                     VStack(alignment: alignment, spacing: spacing) { rest }
@@ -60,33 +64,46 @@ public struct DetailSpread<Lead: View, Rest: View>: View {
         }
     }
 
+    /// Only left to right: the side bar is on the other edge.
+    private var bleedsLeading: Bool {
+        leadBleeds && layoutDirection == .leftToRight
+    }
+
     /// A page's content width before it's measured: half the window, less its own insets.
     private var pageEstimate: CGFloat {
         contentWidth / 2 - theme.spacing.screenInset
     }
 }
 
-/// The leading page runs to the screen's left edge, so `DetailHero`'s art fills its half edge to
-/// edge, as Apple Music's does. Only left to right: the side bar is on the other edge.
-private struct LeadingEdgeBleed: ViewModifier {
-    @Environment(\.layoutDirection) private var layoutDirection
-
-    func body(content: Content) -> some View {
-        content.ignoresSafeArea(.container, edges: layoutDirection == .leftToRight ? .leading : [])
-    }
-}
-
 /// One page of a spread: its own grid, 14 columns, so covers, shelves and rows lay out as on an
-/// iPhone.
+/// iPhone. The leading page runs under the top of the screen, as the page does on an iPhone (the
+/// other page stays below it; `detailPageChrome` leaves a spread alone), and with `.leading` to
+/// the screen's left edge. Measured outside that, so the grid is the visible width.
 private struct SpreadPage: ViewModifier {
     @Environment(\.theme) private var theme
     let estimate: CGFloat
+    var bleed: Edge.Set = []
     @State private var width: CGFloat?
+    /// The left inset the page runs under: passed down so the text stays clear of it.
+    @State private var leadingInset: CGFloat = 0
 
     func body(content: Content) -> some View {
         content
             .scrollIndicators(.hidden)
             .environment(\.gridContentWidth, width.map { $0 - 2 * theme.spacing.screenInset } ?? estimate)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .environment(\.spreadLeadInset, bleed.contains(.leading) ? leadingInset : 0)
+            .ignoresSafeArea(.container, edges: bleed)
+            .onGeometryChange(for: CGSize.self) {
+                CGSize(width: $0.size.width, height: $0.safeAreaInsets.leading)
+            } action: {
+                width = $0.width
+                leadingInset = $0.height
+            }
     }
+}
+
+extension EnvironmentValues {
+    /// How far a spread's leading page runs past the safe area on the left (`DetailSpread`), so
+    /// `DetailHero`'s text keeps to the margin while its art reaches the edge.
+    @Entry var spreadLeadInset: CGFloat = 0
 }
