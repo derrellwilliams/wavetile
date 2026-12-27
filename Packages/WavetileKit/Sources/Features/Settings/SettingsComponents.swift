@@ -105,6 +105,36 @@ struct AvatarPicture: View {
     }
 }
 
+/// The profile picture in iPhone Duo's side bar. The bar draws its icons in one flat color, which
+/// turns a photo into a blank disc, and it goes by the `UIImage` rather than SwiftUI's rendering mode:
+/// so this is a finished round picture, marked original.
+struct SideBarAvatar: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.displayScale) private var displayScale
+    @Environment(LibraryStore.self) private var library: LibraryStore?
+
+    var body: some View {
+        let size = theme.artwork.barAvatar
+        let request = ImageRequest(url: library?.avatarURL, processors: [
+            .resize(size: CGSize(width: size, height: size), unit: .points, contentMode: .aspectFill, crop: true),
+            .circle(),
+        ])
+        LazyImage(request: request) { state in
+            if let image = state.imageContainer?.image ?? ImagePipeline.shared.cache[request]?.image {
+                Image(uiImage: original(image))
+            } else {
+                Glyph.user.image
+            }
+        }
+    }
+
+    /// At the screen's scale: the bar sizes the icon from the image itself.
+    private func original(_ image: UIImage) -> UIImage {
+        guard let pixels = image.cgImage else { return image.withRenderingMode(.alwaysOriginal) }
+        return UIImage(cgImage: pixels, scale: displayScale, orientation: image.imageOrientation).withRenderingMode(.alwaysOriginal)
+    }
+}
+
 /// Profile avatar in the drawer's header.
 struct Avatar: View {
     var body: some View {

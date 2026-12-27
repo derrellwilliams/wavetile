@@ -74,6 +74,8 @@ struct SignInFlow: View {
             }
             .frame(minHeight: statusBar + theme.grid.lines(3), maxHeight: .infinity)
             .clipped()
+            // On under iPhone Duo's side strip, where it would otherwise stop in a straight line.
+            .ignoresSafeArea(.container, edges: .horizontal)
     }
 
     private func fade(from edge: UnitPoint) -> some View {

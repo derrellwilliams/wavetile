@@ -8,6 +8,7 @@ import SwiftUI
 public struct CoverWall: View {
     @Environment(\.theme) private var theme
     @Environment(\.gridContentWidth) private var contentWidth
+    @Environment(\.hasSideBar) private var hasSideBar
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var start = Date.now
 
@@ -24,8 +25,9 @@ public struct CoverWall: View {
         let side = theme.grid.span(theme.grid.mediumCover, in: contentWidth)
         let step = side + theme.grid.gutter
         // One column off the left edge, then as many as reach the right one: three whole columns and
-        // part of a fourth on an iPhone in portrait, more in a wider window.
-        let columns = -1...max(0, Int((contentWidth + 2 * theme.spacing.screenInset) / step))
+        // part of a fourth on an iPhone in portrait, more in a wider window. One more where the wall
+        // runs on under the side bar's strip, which the content width leaves out.
+        let columns = -1...(max(0, Int((contentWidth + 2 * theme.spacing.screenInset) / step)) + (hasSideBar ? 1 : 0))
         // Takes the space it's given; the columns overflow it and are clipped.
         Color.clear
             .overlay(alignment: .topLeading) {

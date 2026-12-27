@@ -62,11 +62,11 @@ struct ProfileButton: View {
     var body: some View {
         Button(action: openProfile) {
             if library?.avatarURL != nil {
-                let picture = AvatarPicture(size: theme.artwork.barAvatar, glyphSize: theme.artwork.airPlayIcon)
                 if isStandard {
-                    Label { Text("Profile and Settings") } icon: { picture }
+                    Label { Text("Profile and Settings") } icon: { SideBarAvatar() }
                 } else {
-                    picture.modifier(BarButtonShape(shape: .circle, width: TintedBar.size))
+                    AvatarPicture(size: theme.artwork.barAvatar, glyphSize: theme.artwork.airPlayIcon)
+                        .modifier(BarButtonShape(shape: .circle, width: TintedBar.size))
                 }
             } else {
                 TintedBarIcon("Profile and Settings", glyph: .user)

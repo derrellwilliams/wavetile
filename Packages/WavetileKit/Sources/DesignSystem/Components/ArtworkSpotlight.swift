@@ -37,7 +37,12 @@ public struct ArtworkSpotlight: View {
             .padding(.bottom, theme.grid.sectionSpace)
             .frame(maxWidth: .infinity)
             // Extends below the view so the fade can be long without pushing the title down.
-            .background(alignment: .top) { backdrop.padding(.bottom, -overhang) }
+            // Runs under a side bar too, which would otherwise cut the color off in a straight line.
+            .background(alignment: .top) {
+                backdrop
+                    .padding(.bottom, -overhang)
+                    .ignoresSafeArea(.container, edges: .horizontal)
+            }
             .accessibilityElement(children: .contain)
     }
 
