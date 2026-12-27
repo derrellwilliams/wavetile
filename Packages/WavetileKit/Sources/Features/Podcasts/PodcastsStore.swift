@@ -177,14 +177,17 @@ final class PodcastsStore {
         } catch { Log.observationFailed(error) }
     }
 
+    /// Each step checks for sign-out first: it cancels this work and then closes the database.
     private func startup() async {
+        guard !isShutDown, !Task.isCancelled else { return }
         await downloads?.resumePending(allowCellular: allowCellular)
+        guard !isShutDown, !Task.isCancelled else { return }
         if let names = try? await database.removeUnfollowedShows() { downloads?.deleteFiles(names) }
         // With podcasts on, the scene's launch call to `refreshIfNeeded` syncs. With them off,
         // a sync still picks up the setting from another device, and refreshes if it turned them on.
-        guard !isEnabled else { return }
+        guard !isEnabled, !isShutDown, !Task.isCancelled else { return }
         await sync()
-        if isEnabled { await refreshIfNeeded() }
+        if isEnabled, !isShutDown, !Task.isCancelled { await refreshIfNeeded() }
     }
 
     /// Launch and return: syncs listening state (the sync then runs `tidyEpisodes`, so it sees

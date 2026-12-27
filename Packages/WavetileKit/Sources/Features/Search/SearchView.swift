@@ -80,6 +80,8 @@ struct SearchView: View {
         // Keeps the bar (title, profile, wave) while searching, like every other tab; iOS hides it by default.
         .searchPresentationToolbarBehavior(.avoidHidingContent)
         .onSubmit(of: .search) { recents.add(text) }
+        // The other window (iPhone Duo) added, removed or cleared one.
+        .onReceive(NotificationCenter.default.publisher(for: RecentSearches.didChange)) { _ in recents.reload() }
         // Opening a result from the search root keeps the query.
         .onChange(of: path.count) { old, new in
             if old == 0, new > 0 { recents.add(text) }

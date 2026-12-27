@@ -45,6 +45,8 @@ final class SignInModel {
         defer { isWorking = false }
         do {
             var connectionError: URLError?
+            // Something answered but isn't a Jellyfin server we can use (a router's page on 443, a 404).
+            var answerError: (any Error)?
             for address in try ServerAddress.candidates(for: addressText) {
                 do {
                     let info = try await app.auth.validate(address)
@@ -61,8 +63,17 @@ final class SignInModel {
                 } catch let error as URLError {
                     // Wrong scheme/port shows up as a transport error; try the next one.
                     connectionError = Self.moreTelling(connectionError, error)
+                } catch let error as AppModel.ReauthenticationError {
+                    throw error
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    // Jellyfin may still be on the next candidate (http, after a router answers on https).
+                    if answerError == nil { answerError = error }
                 }
             }
+            // An answer says more than a failed connection on the other scheme.
+            if let answerError { throw answerError }
             if let connectionError { throw connectionError }
         } catch {
             // The fallback is for a website answering in Jellyfin's place (a 404).

@@ -147,13 +147,16 @@ struct MainTabView: View {
             .environment(signedIn.podcasts)
         }
         .opmlImporter(isPresented: $showOPMLImporter, message: $opmlMessage)
-        .onChange(of: signedIn.player.isPlaying) { signedIn.work.widgets?.playerChanged() }
+        .onChange(of: signedIn.player.isPlaying) {
+            signedIn.work.widgets?.playerChanged()
+            if signedIn.player.isPlaying, scenePhase != .active { setOfflineNoticeAside() }
+        }
         // Something that isn't downloaded was played offline (a row, Play, the queue, or a dropped stream).
         .onChange(of: signedIn.player.offlineNotice) { showOfflineNotice() }
         // One that came while the app was locked or behind Control Center: it says why the music
         // stopped, so it's shown on return, unless something plays again.
         .onChange(of: scenePhase) {
-            if !signedIn.player.isPlaying { showOfflineNotice() }
+            if signedIn.player.isPlaying { setOfflineNoticeAside() } else { showOfflineNotice() }
         }
         .onOpenURL(perform: openLink)
         .onChange(of: signedIn.player.hasQueue) { _, hasQueue in
@@ -176,6 +179,12 @@ struct MainTabView: View {
     private func showOfflineNotice() {
         guard scenePhase == .active, let notice = signedIn.player.offlineNotice, signedIn.work.claim(notice) else { return }
         actions.showOffline()
+    }
+
+    /// Music playing again answers a notice nobody saw, so it's claimed unshown: otherwise some
+    /// later, unrelated return to the app (a pause, then Control Center) would show it.
+    private func setOfflineNoticeAside() {
+        if let notice = signedIn.player.offlineNotice { _ = signedIn.work.claim(notice) }
     }
 
     private func openPlayer() {

@@ -9,12 +9,25 @@ final class RecentSearches {
     private static let key = "recentSearches"
     private static let limit = 10
 
-    private(set) var queries: [String] {
-        didSet { UserDefaults.standard.set(queries, forKey: Self.key) }
-    }
+    /// Posted on every change, so each open window's Search shows the same list (`reload`).
+    static let didChange = Notification.Name("RecentSearchesDidChange")
+
+    private(set) var queries: [String]
 
     init() {
         queries = Self.stored
+    }
+
+    /// Catches up with a change made in another window.
+    func reload() {
+        let stored = Self.stored
+        if stored != queries { queries = stored }
+    }
+
+    private func save(_ updated: [String]) {
+        queries = updated
+        UserDefaults.standard.set(updated, forKey: Self.key)
+        NotificationCenter.default.post(name: Self.didChange, object: nil)
     }
 
     /// Changes start from what's stored: another window (iPhone Duo can show two) may have changed it since.
@@ -26,15 +39,15 @@ final class RecentSearches {
         guard !query.isEmpty else { return }
         var updated = Self.stored.filter { $0.caseInsensitiveCompare(query) != .orderedSame }
         updated.insert(query, at: 0)
-        queries = Array(updated.prefix(Self.limit))
+        save(Array(updated.prefix(Self.limit)))
     }
 
     func remove(_ query: String) {
-        queries = Self.stored.filter { $0 != query }
+        save(Self.stored.filter { $0 != query })
     }
 
     func clear() {
-        queries = []
+        save([])
     }
 
     static func clearStored() {

@@ -73,6 +73,8 @@ public final class EpisodeDownloadManager: NSObject, Sendable {
     public func resumePending(allowCellular: Bool) async {
         await requeueMissingFiles()
         let running = Set(await session.allTasks.compactMap(\.taskDescription))
+        // Sign-out cancels this before it closes the database and deletes the account's files.
+        guard !Task.isCancelled else { return }
         for item in (try? database.pendingDownloads()) ?? [] where !running.contains(item.id) {
             enqueue(episodeID: item.id, url: item.episode.audioURL, allowCellular: allowCellular)
         }

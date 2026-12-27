@@ -241,11 +241,18 @@ public final class AppModel {
             reviewPrompt.cancel()
             signedIn.signOut.isActive = true
             let wasWorking = signedIn.work.isRunning
-            signedIn.work.stop()
-            guard await signedIn.podcasts.shutdown(), await signedIn.library.shutdown() else {
+            await signedIn.work.stop()
+            guard await signedIn.podcasts.shutdown() else {
+                // Nothing is closed yet, so the account can carry on.
                 signedIn.signOut.isActive = false
                 if wasWorking { signedIn.work.start() }
                 return false
+            }
+            // The podcast database is closed now and can't reopen, so the account can't carry on
+            // (podcasts would run on a closed pool): finish signing out even if the library's pool
+            // won't close. Its work has stopped, and its files go when the store is released.
+            if await !signedIn.library.shutdown() {
+                Log.library.error("Signing out with the library database still open")
             }
             WidgetBridge.clear()
             await DownloadsStore.endAllLiveActivities()

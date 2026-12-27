@@ -31,12 +31,12 @@ struct SessionWorkTests {
         await settle { counter.started > 0 }
         try? await Task.sleep(for: .milliseconds(50))
         #expect(counter.started == 1)
-        work.stop()
+        await work.stop()
     }
 
     /// Making them is what resets a widget left on "playing" by a killed app, so it can't wait for
     /// the first song.
-    @Test func startingMakesTheWidgetsOnce() {
+    @Test func startingMakesTheWidgetsOnce() async {
         let counter = Counter()
         let work = makeWork(counter)
         #expect(counter.widgetsMade == 0)
@@ -44,7 +44,7 @@ struct SessionWorkTests {
         work.start()
         _ = work.widgets
         #expect(counter.widgetsMade == 1)
-        work.stop()
+        await work.stop()
     }
 
     @Test func oneWindowShowsEachOfflineNotice() {
@@ -60,14 +60,30 @@ struct SessionWorkTests {
         let work = makeWork(counter)
         work.start()
         await settle { counter.started == 1 }
-        work.stop()
+        await work.stop()
         #expect(!work.isRunning)
-        await settle { counter.cancelled == 1 }
+        // Stopping waits for the jobs to return, so sign-out closes nothing still in use.
         #expect(counter.cancelled == 1)
         work.start()
         await settle { counter.started == 2 }
         #expect(counter.started == 2)
         #expect(work.isRunning)
-        work.stop()
+        await work.stop()
+    }
+
+    /// A job that ignores cancellation can't hold up sign-out for long.
+    @Test func stoppingGivesUpOnAStuckJob() async {
+        let counter = Counter()
+        let work = SessionWork(jobs: [{
+            // Sleeps that end early on cancellation, until the test lets it go.
+            while counter.cancelled == 0 { try? await Task.sleep(for: .milliseconds(20)) }
+        }], widgets: { nil })
+        work.start()
+        let start = ContinuousClock.now
+        await work.stop()
+        let waited = ContinuousClock.now - start
+        counter.cancelled = 1
+        #expect(waited >= .seconds(2))
+        #expect(waited < .seconds(10))
     }
 }
