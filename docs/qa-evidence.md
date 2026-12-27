@@ -730,7 +730,7 @@ Light theme at the largest accessibility text size (AX5, `-themeID light`, simul
 
 ## iPhone Duo — December 26, 2026 (simulator only)
 
-Branch `duo`, iPhone Duo simulator (iOS 27.1, demo server) and iPhone 18 Pro Max (iOS 27.0). Nobody on the project has a real Duo, so none of this is confirmed on hardware.
+Build 202612262037 (`f9eb26b`). iPhone Duo simulator (iOS 27.1, demo server) and iPhone 18 Pro Max (iOS 27.0). Nobody on the project has a real Duo, so none of this is confirmed on hardware.
 
 | Check | Result |
 |---|---|
