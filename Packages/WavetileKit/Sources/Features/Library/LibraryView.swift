@@ -8,6 +8,7 @@ struct LibraryView: View {
     @ObserveInjection var inject
     @Environment(\.theme) private var theme
     @Environment(LibraryStore.self) private var store
+    @Environment(\.gridContentWidth) private var gridContentWidth
     @Namespace private var zoom
     let reselects: Int
     /// Owned by the tab view, so the player can open an artist or album here.
@@ -24,11 +25,14 @@ struct LibraryView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     OfflineNotice(gap: theme.spacing.md)
-                    ForEach(LibrarySection.allCases, id: \.self) { section in
-                        NavigationLink(value: LibraryRoute.section(section)) {
-                            LinkRow(title: section.title, glyph: section.glyph)
+                    // iPhone Duo's inner display: the sections in the cover grid's columns, so a
+                    // short list doesn't leave most of the screen empty.
+                    if theme.grid.isWide(gridContentWidth) {
+                        LazyVGrid(columns: theme.grid.coverColumns(theme.grid.halfCover, in: gridContentWidth), alignment: .leading, spacing: 0) {
+                            sectionLinks
                         }
-                        .buttonStyle(.plain)
+                    } else {
+                        sectionLinks
                     }
 
                     LibrarySyncStatus()
@@ -79,6 +83,15 @@ struct LibraryView: View {
             }
         }
         .enableInjection()
+    }
+
+    private var sectionLinks: some View {
+        ForEach(LibrarySection.allCases, id: \.self) { section in
+            NavigationLink(value: LibraryRoute.section(section)) {
+                LinkRow(title: section.title, glyph: section.glyph)
+            }
+            .buttonStyle(.plain)
+        }
     }
 }
 

@@ -30,37 +30,35 @@ struct ArtistDetailView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: theme.grid.lines(1)) {
-                DetailHero(artwork: artwork) {
-                    Text(name)
-                        .textStyle(.largeTitle)
-                        .tracking(theme.typography.displayTracking)
-                        .foregroundStyle(theme.palette.textPrimary)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.6)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+        // Duo open in landscape: photo, name, buttons and bio on one side of the fold, albums on the other.
+        DetailSpread(alignment: .leading) {
+            DetailHero(artwork: artwork) {
+                Text(name)
+                    .textStyle(.largeTitle)
+                    .tracking(theme.typography.displayTracking)
+                    .foregroundStyle(theme.palette.textPrimary)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, theme.spacing.screenInset)
+                playButtons
+                // The start of the bio; Read More opens the whole thing in a sheet.
+                if let overview = details?.overview {
+                    ExpandableText(overview) { showAbout = true }
                         .padding(.horizontal, theme.spacing.screenInset)
-                    playButtons
-                    // The start of the bio; Read More opens the whole thing in a sheet.
-                    if let overview = details?.overview {
-                        ExpandableText(overview) { showAbout = true }
-                            .padding(.horizontal, theme.spacing.screenInset)
-                            .padding(.top, theme.spacing.sm)
-                            .transition(.opacity)
-                    }
-                }
-
-                albumGrid("Albums", albums, context: "artist")
-                albumGrid("Appears On", appearsOn, context: "artist-appears-on")
-
-                if !similar.isEmpty {
-                    ShelfSection("Similar Artists", items: similar) { artist in
-                        SimilarArtistLink(artist: artist)
-                    }
+                        .padding(.top, theme.spacing.sm)
+                        .transition(.opacity)
                 }
             }
-            .padding(.bottom, theme.grid.tailSpace)
+        } rest: {
+            albumGrid("Albums", albums, context: "artist")
+            albumGrid("Appears On", appearsOn, context: "artist-appears-on")
+
+            if !similar.isEmpty {
+                ShelfSection("Similar Artists", items: similar) { artist in
+                    SimilarArtistLink(artist: artist)
+                }
+            }
         }
         // Full-bleed art: no bar background or blur band under the navigation bar.
         .detailPageChrome(bleedsWhenWide: false)

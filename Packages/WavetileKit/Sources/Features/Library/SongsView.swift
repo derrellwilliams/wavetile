@@ -32,6 +32,7 @@ struct SongsView: View {
                     isDownloaded: downloads.isDownloaded(track.id)
                 )
             }
+            .rowWidth()
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
         }

@@ -84,6 +84,7 @@ struct FavoritesView: View {
                     .padding(.horizontal, theme.spacing.screenInset)
                     .padding(.vertical, theme.spacing.sm)
                 }
+                .rowWidth()
             }
         }
     }

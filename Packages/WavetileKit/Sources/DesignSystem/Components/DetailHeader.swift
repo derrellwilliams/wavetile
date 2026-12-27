@@ -69,7 +69,9 @@ public struct DetailSubtitle: View {
 
 /// The top of an album, artist, playlist or collection page: `ArtworkHero` edge to edge with the
 /// title block and buttons under it. In a wide window (iPhone Duo's inner display), where that art
-/// would fill the screen, it's a spotlight cover on the margin with the block beside it.
+/// would fill the screen, it's a spotlight cover on the margin with the block beside it. On the
+/// leading page of a `DetailSpread` (Duo open in landscape, 14 columns like an iPhone) it's the
+/// hero again, edge to edge in that half, as Apple Music does there.
 public struct DetailHero<Content: View>: View {
     @Environment(\.theme) private var theme
     @Environment(\.gridContentWidth) private var contentWidth
@@ -119,9 +121,11 @@ private struct DetailPageChrome: ViewModifier {
     let bleedsWhenWide: Bool
 
     func body(content: Content) -> some View {
+        // A spread's leading page has the hero again, so it runs to the top too.
+        let bleeds = bleedsWhenWide || !theme.grid.isWide(contentWidth) || theme.grid.isSpread(contentWidth)
         content
             .scrollIndicators(.hidden)
-            .ignoresSafeArea(edges: bleedsWhenWide || !theme.grid.isWide(contentWidth) ? .top : [])
+            .ignoresSafeArea(edges: bleeds ? .top : [])
             .scrollEdgeEffectHidden(true, for: .top)
             .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
             .themedBackground()

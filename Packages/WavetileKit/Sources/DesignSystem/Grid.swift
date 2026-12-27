@@ -32,6 +32,13 @@ public extension View {
         modifier(FormWidth())
     }
 
+    /// Caps a full-width list row at the grid's `formWidth`, on the leading margin, in a wide
+    /// window (iPhone Duo's inner display), so a title and its duration and ⋯ still read as one
+    /// line. Changes nothing on an iPhone.
+    func rowWidth() -> some View {
+        modifier(RowWidth())
+    }
+
     /// Caps running text at the grid's reading measure (`Grid.readingMeasure` characters of body
     /// text), scaling with Dynamic Type. Headings don't use it.
     func readingMeasure() -> some View {
@@ -122,6 +129,21 @@ private struct ReadingMeasure: ViewModifier {
 
     func body(content: Content) -> some View {
         content.frame(maxWidth: theme.grid.readingMeasure * characterWidth, alignment: .leading)
+    }
+}
+
+private struct RowWidth: ViewModifier {
+    @Environment(\.theme) private var theme
+    @Environment(\.gridContentWidth) private var contentWidth
+
+    func body(content: Content) -> some View {
+        if theme.grid.isWide(contentWidth) {
+            content
+                .frame(maxWidth: theme.grid.formWidth, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            content
+        }
     }
 }
 

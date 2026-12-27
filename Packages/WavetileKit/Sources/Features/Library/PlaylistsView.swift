@@ -140,35 +140,33 @@ struct PlaylistDetailView: View {
     private var tracks: [TrackRecord] { items.map(\.track) }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: theme.grid.lines(1)) {
-                DetailHero(artwork: store.cover(for: playlist, maxPixelWidth: 1320), fadesIntoPage: playlist.imageTag != nil) {
-                    DetailHeader(playlist.name, metadata: "\(playlist.trackCount) songs · \(Duration.milliseconds(playlist.durationMs).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated)))")
-                }
+        // Duo open in landscape: the cover on one side of the fold, the songs on the other.
+        DetailSpread {
+            DetailHero(artwork: store.cover(for: playlist, maxPixelWidth: 1320), fadesIntoPage: playlist.imageTag != nil) {
+                DetailHeader(playlist.name, metadata: "\(playlist.trackCount) songs · \(Duration.milliseconds(playlist.durationMs).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated)))")
+            }
+        } rest: {
+            if loaded, items.isEmpty {
+                emptyState
+            }
 
-                if loaded, items.isEmpty {
-                    emptyState
-                }
-
-                LazyVStack(spacing: 0) {
-                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                        let track = item.track
-                        PlayableRow(trackID: track.id, index: index, tracks: { tracks.map(QueuedTrack.init) }) {
-                            TrackRow(
-                                title: track.title,
-                                subtitle: track.artistName,
-                                duration: track.durationMs.map { .milliseconds($0) },
-                                leading: .artwork(store.artwork(itemID: track.albumID, tag: track.albumImageTag, maxPixelWidth: 144)),
-                                isPlaying: player.current?.trackID == track.id,
-                                isDownloaded: downloads.isDownloaded(track.id)
-                            )
-                            .padding(.horizontal, theme.spacing.screenInset)
-                            .padding(.vertical, theme.spacing.sm)
-                        }
+            LazyVStack(spacing: 0) {
+                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                    let track = item.track
+                    PlayableRow(trackID: track.id, index: index, tracks: { tracks.map(QueuedTrack.init) }) {
+                        TrackRow(
+                            title: track.title,
+                            subtitle: track.artistName,
+                            duration: track.durationMs.map { .milliseconds($0) },
+                            leading: .artwork(store.artwork(itemID: track.albumID, tag: track.albumImageTag, maxPixelWidth: 144)),
+                            isPlaying: player.current?.trackID == track.id,
+                            isDownloaded: downloads.isDownloaded(track.id)
+                        )
+                        .padding(.horizontal, theme.spacing.screenInset)
+                        .padding(.vertical, theme.spacing.sm)
                     }
                 }
             }
-            .padding(.bottom, theme.grid.tailSpace)
         }
         // Full-bleed art: no bar background or blur band under the navigation bar.
         .detailPageChrome(bleedsWhenWide: false)

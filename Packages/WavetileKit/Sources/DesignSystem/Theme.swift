@@ -321,6 +321,14 @@ public struct Theme: Sendable, Identifiable, Hashable {
         /// display). Pages set art beside their title instead of above it.
         public func isWide(_ contentWidth: CGFloat) -> Bool { columns(in: contentWidth) > baseColumns }
 
+        /// Whether a content width holds two iPhone pages side by side, 14 columns each: iPhone
+        /// Duo's inner display in landscape, where the fold runs down the middle. Detail pages
+        /// split at the fold there (`DetailSpread`). Needs iOS 27.1, whose arrangement views find it.
+        public func isSpread(_ contentWidth: CGFloat) -> Bool {
+            guard #available(iOS 27.1, *) else { return false }
+            return columns(in: contentWidth) >= 2 * baseColumns
+        }
+
         /// Width of one column for a content width.
         public func columnWidth(in contentWidth: CGFloat) -> CGFloat {
             let columns = columns(in: contentWidth)

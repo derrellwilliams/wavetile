@@ -19,21 +19,20 @@ struct AlbumDetailView: View {
     @State private var moreByArtist: [AlbumRecord] = []
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: theme.grid.lines(1)) {
-                DetailHero(artwork: model.artwork) {
-                    header
-                    playButtons
-                }
-                trackList
-                releaseDate
-                if !moreByArtist.isEmpty {
-                    ShelfSection("More by \(model.album.artist)", items: moreByArtist) { album in
-                        AlbumLink(album: album.summary, context: "more-by")
-                    }
+        // Duo open in landscape: art and buttons on one side of the fold, tracks on the other.
+        DetailSpread {
+            DetailHero(artwork: model.artwork) {
+                header
+                playButtons
+            }
+        } rest: {
+            trackList
+            releaseDate
+            if !moreByArtist.isEmpty {
+                ShelfSection("More by \(model.album.artist)", items: moreByArtist) { album in
+                    AlbumLink(album: album.summary, context: "more-by")
                 }
             }
-            .padding(.bottom, theme.grid.tailSpace)
         }
         // Full-bleed art: no bar background or blur band under the navigation bar.
         .detailPageChrome(bleedsWhenWide: false)

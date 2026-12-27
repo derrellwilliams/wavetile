@@ -118,6 +118,7 @@ struct CollectionDetailView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(LibraryActions.self) private var actions
     @Environment(DownloadsStore.self) private var downloads
+    @Environment(\.gridContentWidth) private var gridContentWidth
     @State private var collection: CollectionRecord
     @State private var albums: [AlbumRecord] = []
     /// Set after the first read, so the empty state doesn't flash before the albums arrive.
@@ -133,32 +134,32 @@ struct CollectionDetailView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                DetailHero(artwork: store.cover(for: collection, maxPixelWidth: 1320), fadesIntoPage: collection.imageTag != nil) {
-                    DetailHeader(collection.name, metadata: "\(collection.albumCount) album\(collection.albumCount == 1 ? "" : "s")")
-                }
-                if loaded, albums.isEmpty {
-                    emptyState
-                }
-                CoverGrid {
-                    ForEach(albums) { album in
-                        AlbumLink(album: album.summary, context: "collection", onRemoveFromCollection: {
-                            Task {
-                                do {
-                                    try await store.editor.removeFromCollection(id: collection.id, albumIDs: [album.id])
-                                    actions.removedFromCollection(collection, albumIDs: [album.id], store: store)
-                                } catch {
-                                    actions.editFailed("remove albums from this collection", error)
-                                }
-                            }
-                        })
-                    }
-                }
-                .padding(.horizontal, theme.spacing.screenInset)
-                .padding(.top, theme.grid.headSpace)
+        // Duo open in landscape: the cover on one side of the fold, the albums on the other.
+        DetailSpread(spacing: 0) {
+            DetailHero(artwork: store.cover(for: collection, maxPixelWidth: 1320), fadesIntoPage: collection.imageTag != nil) {
+                DetailHeader(collection.name, metadata: "\(collection.albumCount) album\(collection.albumCount == 1 ? "" : "s")")
             }
-            .padding(.bottom, theme.grid.tailSpace)
+        } rest: {
+            if loaded, albums.isEmpty {
+                emptyState
+            }
+            CoverGrid {
+                ForEach(albums) { album in
+                    AlbumLink(album: album.summary, context: "collection", onRemoveFromCollection: {
+                        Task {
+                            do {
+                                try await store.editor.removeFromCollection(id: collection.id, albumIDs: [album.id])
+                                actions.removedFromCollection(collection, albumIDs: [album.id], store: store)
+                            } catch {
+                                actions.editFailed("remove albums from this collection", error)
+                            }
+                        }
+                    })
+                }
+            }
+            .padding(.horizontal, theme.spacing.screenInset)
+            // A spread's second page starts a head down already.
+            .padding(.top, theme.grid.isSpread(gridContentWidth) ? 0 : theme.grid.headSpace)
         }
         // Full-bleed art: no bar background or blur band under the navigation bar.
         .detailPageChrome(bleedsWhenWide: false)

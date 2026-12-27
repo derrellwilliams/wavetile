@@ -744,3 +744,21 @@ Build 202612262037 (`f9eb26b`). iPhone Duo simulator (iOS 27.1, demo server) and
 | 18 Pro Max | Screens unchanged at normal size apart from Search; 13 of 13 UI tests that don't write to the account passed before the last label and Search edits |
 
 Not checked: two Wavetile windows side by side (skipped by the user), folding on hardware, iOS 26, and widgets and CarPlay with this build. Known: podcast tile captions truncate at the largest text sizes, on every iPhone.
+
+## iPhone Duo fold layouts — December 27, 2026 (previews and simulator only, uncommitted)
+
+Album, playlist, collection, artist and episode pages split at the fold on the inner display in landscape (`DetailSpread`); Now Playing shows the queue and chapters in the art's half; the Music tab's sections sit in the cover columns; Songs and Favorites rows stop at `formWidth` when wide. No real Duo.
+
+| Check | Result |
+|---|---|
+| Album page, Duo inner landscape (Xcode preview) | Pass: iPhone hero filling the left half to the screen edge (after Apple Music's Duo screenshots), tracks right, bar buttons shown |
+| Album page, Duo inner portrait (preview) and outer (simulator) | Unchanged |
+| Album page, iPhone 18 Pro Max (simulator) | Unchanged |
+| Now Playing queue inline, Duo inner landscape and portrait (preview, queue forced open) | Pass after fixes: right margin at the fold, empty note as a row (a plain list's footer is black outside a sheet) |
+| Queue sheet, iPhone 18 Pro Max (preview) | Unchanged |
+| Music tab, Duo inner landscape (preview) | Pass: 7 sections in 4 columns |
+| Package tests | 288 of 288, no runtime warnings (`build/duo-spread-pkg-3.xcresult`) |
+| Package tests after the hero change, Duo | 288 of 288; one runtime warning inside GRDB's `Pool` (QoS inversion, third-party) (`build/duo-spread-pkg-4.xcresult`) |
+| `DuoTests`, inner landscape, build before the hero change | 9 of 9, no runtime warnings (`build/duo-spread-tour.xcresult`) |
+
+Not checked: episode, artist, playlist and collection pages on screen (no previews; same component as the album page), the side bar in landscape on the simulator (Device Hub pose needed), real folding, the outer Now Playing art card (previews draw bars on top, so it needs the closed simulator).

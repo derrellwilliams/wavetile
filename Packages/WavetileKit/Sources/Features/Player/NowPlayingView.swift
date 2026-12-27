@@ -42,6 +42,49 @@ struct NowPlayingView: View {
 
     private var isEpisode: Bool { player.current?.isEpisode == true }
 
+    /// The queue and chapters open in the art's half instead of a sheet: the split layout (iPhone
+    /// Duo's inner display), as other players show lyrics beside the controls.
+    private var panelsInline: Bool {
+        if #available(iOS 27.1, *) { isWide } else { false }
+    }
+
+    /// The list shown in the art's place, if any.
+    private var inlinePanel: InlinePanel? {
+        guard panelsInline else { return nil }
+        if showQueue { return .queue }
+        if showChapters, !chapters.isEmpty { return .chapters }
+        return nil
+    }
+
+    private enum InlinePanel { case queue, chapters }
+
+    /// A sheet's binding while the lists are sheets. When the phone unfolds with one open, it
+    /// moves into the art's half: the sheet closes without clearing the flag.
+    private func sheetBinding(_ flag: Binding<Bool>) -> Binding<Bool> {
+        Binding(
+            get: { flag.wrappedValue && !panelsInline },
+            set: { if !$0, !panelsInline { flag.wrappedValue = false } }
+        )
+    }
+
+    private func openQueue() {
+        if panelsInline {
+            showChapters = false
+            showQueue.toggle()
+        } else {
+            showQueue = true
+        }
+    }
+
+    private func openChapters() {
+        if panelsInline {
+            showQueue = false
+            showChapters.toggle()
+        } else {
+            showChapters = true
+        }
+    }
+
     var body: some View {
         let contentHeight = heights[gridContentWidth]
         layout
@@ -49,18 +92,22 @@ struct NowPlayingView: View {
         .presentationDetents(contentHeight > 0 && !isWide ? [.height(contentHeight)] : [.large])
         .background(theme.palette.background.ignoresSafeArea())
         .debugGridOverlay()
-        .sheet(isPresented: $showQueue) {
+        .sheet(isPresented: sheetBinding($showQueue)) {
             QueueView()
                 .presentationDetents([.medium, .large])
                 .presentationBackground(theme.palette.background)
         }
-        .sheet(isPresented: $showChapters) {
+        .sheet(isPresented: sheetBinding($showChapters)) {
             ChaptersSheet(chapters: chapters)
                 .presentationDetents([.medium, .large])
                 .presentationBackground(theme.palette.background)
         }
         .task(id: player.current?.trackID) { await loadChapters() }
-        .onChange(of: player.current?.trackID, initial: true) { loadSongRoutes() }
+        .onChange(of: player.current?.trackID, initial: true) {
+            loadSongRoutes()
+            // Chapters beside the art are the last episode's; the sheet keeps its own behavior.
+            if panelsInline { showChapters = false }
+        }
         // A sync can add the album or artist after the song started.
         .onChange(of: store.isSyncing) { _, syncing in if !syncing { loadSongRoutes() } }
         .enableInjection()
@@ -71,10 +118,16 @@ struct NowPlayingView: View {
             // Art first: on the left when the fold runs down the screen, on top when it runs across,
             // which leaves the controls on the half that lies flat when the phone is propped up.
             ArrangementView {
-                artwork(cornerRadius: theme.radius.artwork)
-                    .aspectRatio(1, contentMode: .fit)
-                    .padding(theme.spacing.screenInset)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if let inlinePanel {
+                    panel(inlinePanel)
+                        .transition(.opacity)
+                } else {
+                    artwork(cornerRadius: theme.radius.artwork)
+                        .aspectRatio(1, contentMode: .fit)
+                        .padding(theme.spacing.screenInset)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .transition(.opacity)
+                }
             } secondary: {
                 ScrollView {
                     controls.formWidth()
@@ -84,6 +137,7 @@ struct NowPlayingView: View {
                 .scrollBounceBehavior(.basedOnSize)
             }
             .arrangementViewStyle(.split)
+            .animation(theme.motion.smooth, value: inlinePanel)
             .overlay(alignment: .topLeading) { closeButton }
         } else {
             // Fixed spacing, with the sheet sized to fit; scrolls only when large text makes it taller
@@ -99,12 +153,16 @@ struct NowPlayingView: View {
         }
     }
 
-    /// The art's height where the full square and the controls don't both fit: iPhone Duo closed,
-    /// which is nearly as wide as it is tall. Cropped by at most a quarter; past that the page scrolls.
-    private var fittedArtHeight: CGFloat? {
+    /// The cover's side where the full-width square and the controls don't both fit: iPhone Duo
+    /// closed, which is nearly as wide as it is tall. As Apple Music does there, the whole cover
+    /// shows as a card, centered in the room above the controls and clear of Close, rather than
+    /// cropped. At least half the width; past that the page scrolls.
+    private var fittedArtSide: CGFloat? {
         guard hasSideBar, let width, controlsHeight > 0, windowHeight > 0 else { return nil }
-        let room = windowHeight - controlsHeight
-        return room < width ? max(room, width * 0.75) : nil
+        let room = windowHeight - controlsHeight - theme.grid.headSpace
+        guard room < width else { return nil }
+        let clearOfClose = width - 2 * (theme.spacing.screenInset + TintedBar.size + theme.spacing.sm)
+        return max(min(room, clearOfClose), width / 2)
     }
 
     private func loadChapters() async {
@@ -141,15 +199,23 @@ struct NowPlayingView: View {
     }
 
     /// The artwork edge to edge, flush with the sheet's top (the sheet's corners round it), with
-    /// Close over it; then one column on the screen margins with fixed gaps: the info and
-    /// playback controls, then the secondary controls in a capsule.
+    /// Close over it (on Duo's outer display, a card: `fittedArtSide`); then one column on the
+    /// screen margins with fixed gaps: the info and playback controls, then the secondary
+    /// controls in a capsule.
     private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
-            artwork(cornerRadius: 0)
-                .frame(width: fittedArtHeight == nil ? nil : width, height: fittedArtHeight == nil ? nil : width)
-                .frame(height: fittedArtHeight)
-                .clipped()
-                .overlay(alignment: .topLeading) { closeButton }
+            Group {
+                if let side = fittedArtSide {
+                    artwork(cornerRadius: theme.radius.artwork)
+                        .frame(width: side, height: side)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, theme.grid.headSpace)
+                } else {
+                    artwork(cornerRadius: 0)
+                        .clipped()
+                }
+            }
+            .overlay(alignment: .topLeading) { closeButton }
             controls
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { controlsHeight = $0 }
         }
@@ -231,7 +297,7 @@ struct NowPlayingView: View {
                 .textStyle(.lead)
                 .foregroundStyle(theme.palette.textSecondary)
                 if isEpisode {
-                    CurrentChapterLabel(chapters: chapters) { showChapters = true }
+                    CurrentChapterLabel(chapters: chapters) { openChapters() }
                 }
             }
             .animation(theme.motion.smooth, value: player.errorMessage)
@@ -280,6 +346,42 @@ struct NowPlayingView: View {
 
     /// Close only, using the same circle treatment as the navigation bar buttons;
     /// what's playing reads in the info block and the queue is in the capsule.
+    /// The queue or chapters in the art's half: a title clear of Close, a button back to the
+    /// art, and the same list as the sheet. Picking a chapter keeps it open, with that chapter lit.
+    private func panel(_ panel: InlinePanel) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: theme.spacing.md) {
+                Text(panel == .queue ? "Queue" : "Chapters")
+                    .textStyle(.sectionHeader)
+                    .foregroundStyle(theme.palette.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button {
+                    showQueue = false
+                    showChapters = false
+                } label: {
+                    TintedBarIcon(panel == .queue ? "Hide Queue" : "Hide Chapters", glyph: .close)
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel(panel == .queue ? "Hide Queue" : "Hide Chapters")
+            }
+            // Level with Close, and clear of it.
+            .padding(.leading, theme.spacing.screenInset + TintedBar.size + theme.spacing.md)
+            .padding(.trailing, theme.spacing.screenInset)
+            .padding(.top, theme.spacing.lg)
+            .padding(.bottom, theme.spacing.sm)
+            Group {
+                switch panel {
+                case .queue: QueueList(inPanel: true)
+                case .chapters: ChaptersList(chapters: chapters)
+                }
+            }
+            // The split gives the list no margin at the fold; match the header's.
+            .contentMargins(.trailing, theme.spacing.screenInset, for: .scrollContent)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
     private var closeButton: some View {
         Button { dismiss() } label: {
             TintedBarIcon("Close", glyph: .dismiss)
@@ -349,9 +451,11 @@ struct NowPlayingView: View {
 
     /// Last in the capsule, as in other players; in the main tan like AirPlay (an action, not a toggle).
     private var queueButton: some View {
-        Button("Queue", glyph: .queue) { showQueue = true }
+        Button("Queue", glyph: .queue) { openQueue() }
             .foregroundStyle(theme.palette.accent)
             .frame(minWidth: theme.grid.minTapTarget, minHeight: theme.grid.minTapTarget)
+            // Beside the art it shows and hides the list, so it shows when it's on.
+            .controlOn(inlinePanel == .queue)
     }
 
     @ViewBuilder private var secondaryControls: some View {
@@ -383,8 +487,9 @@ struct NowPlayingView: View {
             // Only for episodes that have chapters; the Spacers spread the rest evenly without it.
             if !chapters.isEmpty {
                 Spacer()
-                Button("Chapters", glyph: .chapters) { showChapters = true }
+                Button("Chapters", glyph: .chapters) { openChapters() }
                     .frame(minWidth: theme.grid.minTapTarget, minHeight: theme.grid.minTapTarget)
+                    .controlOn(inlinePanel == .chapters)
             }
             Spacer()
             queueButton
@@ -696,27 +801,38 @@ private struct CurrentChapterLabel: View {
 /// The playing episode's chapters; tapping one jumps there.
 struct ChaptersSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(AudioPlayer.self) private var player
     let chapters: [Chapter]
 
     var body: some View {
         NavigationStack {
-            List(chapters) { chapter in
-                ChapterRow(chapter: chapter, isCurrent: chapters.current(at: player.currentTime) == chapter) {
-                    player.seek(to: chapter.start)
-                    if !player.isPlaying { player.resume() }
-                    dismiss()
-                }
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-            }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .navigationTitle("Chapters")
-            .navigationBarTitleDisplayMode(.inline)
-            // Brand bar titles and the tinted Back (SwiftUI's own bar appearances ignore the proxy).
-            .tintedSystemBack()
+            ChaptersList(chapters: chapters) { dismiss() }
+                .navigationTitle("Chapters")
+                .navigationBarTitleDisplayMode(.inline)
+                // Brand bar titles and the tinted Back (SwiftUI's own bar appearances ignore the proxy).
+                .tintedSystemBack()
         }
+    }
+}
+
+/// The chapters' list: the sheet's, and Now Playing's own panel on iPhone Duo's inner display.
+/// A tap plays from that chapter, then runs `onPick`.
+struct ChaptersList: View {
+    @Environment(AudioPlayer.self) private var player
+    let chapters: [Chapter]
+    var onPick: () -> Void = {}
+
+    var body: some View {
+        List(chapters) { chapter in
+            ChapterRow(chapter: chapter, isCurrent: chapters.current(at: player.currentTime) == chapter) {
+                player.seek(to: chapter.start)
+                if !player.isPlaying { player.resume() }
+                onPick()
+            }
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
     }
 }
 

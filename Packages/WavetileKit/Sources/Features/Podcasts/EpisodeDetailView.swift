@@ -12,6 +12,7 @@ struct EpisodeDetailView: View {
     @Environment(AudioPlayer.self) private var player
     @Environment(\.pushPodcastRoute) private var push
     @Environment(\.episodePlaySource) private var playSource
+    @Environment(\.gridContentWidth) private var gridContentWidth
     let episodeID: String
     @State private var item: EpisodeItem?
     @State private var notes: AttributedString?
@@ -25,11 +26,13 @@ struct EpisodeDetailView: View {
     @State private var showTranscript = false
 
     var body: some View {
-        ScrollView {
+        Group {
             if let item {
                 content(item)
             } else {
-                LoadingMark().padding(.top, theme.grid.lines(6))
+                ScrollView {
+                    LoadingMark().padding(.top, theme.grid.lines(6))
+                }
             }
         }
         .detailPageChrome()
@@ -121,8 +124,11 @@ struct EpisodeDetailView: View {
         return notes
     }
 
+    /// Duo open in landscape: art, title and Play on one side of the fold, the notes, chapters
+    /// and transcript on the other.
     private func content(_ item: EpisodeItem) -> some View {
-        VStack(spacing: theme.grid.lines(1)) {
+        let isSpread = theme.grid.isSpread(gridContentWidth)
+        return DetailSpread {
             VStack(spacing: theme.spacing.md) {
                 // A smaller square over a blur of the art; full-width show art read too big here.
                 ArtworkSpotlight(artwork: .unsized(item.artworkURL, maxPixelWidth: 720))
@@ -135,9 +141,15 @@ struct EpisodeDetailView: View {
                     .accessibilityHint("Shows the podcast")
                 }
             }
-
-            VStack(alignment: .leading, spacing: theme.grid.sectionSpace) {
+            if isSpread {
                 playButton(item)
+                    .padding(.horizontal, theme.spacing.screenInset)
+            }
+        } rest: {
+            VStack(alignment: .leading, spacing: theme.grid.sectionSpace) {
+                if !isSpread {
+                    playButton(item)
+                }
 
                 if let visibleNotes, !visibleNotes.characters.isEmpty {
                     VStack(alignment: .leading, spacing: theme.spacing.lg) {
@@ -189,7 +201,6 @@ struct EpisodeDetailView: View {
             }
             .padding(.horizontal, theme.spacing.screenInset)
         }
-        .padding(.bottom, theme.grid.tailSpace)
     }
 
     /// The episode's own hosts and guests, else the show's regular hosts.
