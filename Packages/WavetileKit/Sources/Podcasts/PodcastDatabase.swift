@@ -250,6 +250,29 @@ public extension PodcastDatabase {
         }
     }
 
+    /// The Podcasts tab's Your Top Shows: followed shows with the most episodes started or finished
+    /// (played dates synced from other devices count), then the most recently listened to. Shows
+    /// never listened to are left out.
+    func topShows(limit: Int = 15) -> ValueObservation<ValueReducers.Fetch<[ShowSummary]>> {
+        ValueObservation.tracking { db in
+            try ShowSummary.fetchAll(db, sql: """
+                SELECT show.*,
+                  (SELECT COUNT(*) FROM episode e
+                     WHERE e.showID = show.id AND e.playedAt IS NULL AND e.position = 0
+                       AND e.firstSeenAt > COALESCE(show.lastOpened, show.followedAt)) AS newCount,
+                  listened.latestAt AS latestAt
+                FROM show
+                JOIN (SELECT showID, COUNT(*) AS plays, MAX(COALESCE(lastPlayedAt, playedAt)) AS latestAt
+                        FROM episode
+                       WHERE lastPlayedAt IS NOT NULL OR playedAt IS NOT NULL
+                       GROUP BY showID) AS listened ON listened.showID = show.id
+                WHERE show.followedAt IS NOT NULL
+                ORDER BY listened.plays DESC, listened.latestAt DESC
+                LIMIT ?
+                """, arguments: [limit])
+        }
+    }
+
     func show(id: String) -> ValueObservation<ValueReducers.Fetch<ShowRecord?>> {
         ValueObservation.tracking { db in try ShowRecord.fetchOne(db, key: id) }
     }

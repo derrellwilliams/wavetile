@@ -10,6 +10,8 @@ enum PodcastRoute: Hashable {
     case episode(id: String, sourceID: String? = nil, playSource: EpisodeList? = nil)
     case list(EpisodeList)
     case shows
+    /// Recommended for You, the last of the Podcasts tab's links.
+    case recommended
 }
 
 /// Enough to draw a show's header immediately, before its feed loads.
@@ -105,6 +107,8 @@ private struct PodcastDestination: View {
             EpisodeListView(list: list)
         case .shows:
             AllShowsView()
+        case .recommended:
+            RecommendedShowsView()
         }
     }
 }

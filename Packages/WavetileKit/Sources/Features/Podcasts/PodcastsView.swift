@@ -4,8 +4,8 @@ import Podcasts
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The Podcasts tab: Continue Listening, a row of the latest episodes, Recommended for You, then
-/// the library shortcuts, and nothing below (user-specified order). Latest Podcast Episodes also
+/// The Podcasts tab: Continue Listening, New Episodes, Your Top Shows, then the library shortcuts
+/// (Recommended for You last), and nothing below (user-specified order). Latest Podcast Episodes also
 /// stays on Home. The gear opens the podcast settings; the profile drawer only holds the on/off switch.
 struct PodcastsView: View {
     @ObserveInjection var inject
@@ -14,7 +14,7 @@ struct PodcastsView: View {
     @Environment(\.openPodcastSearch) private var openPodcastSearch
     @State private var continueListening: [EpisodeItem] = []
     @State private var latest: [EpisodeItem] = []
-    @State private var recommended: [RecommendedShow] = []
+    @State private var topShows: [ShowSummary] = []
     @State private var hasShows = true
     /// The shelves were read for the first frame.
     @State private var hasLoaded = false
@@ -63,10 +63,10 @@ struct PodcastsView: View {
                     EpisodeShelf(title: "Continue Listening", items: continueListening)
                 }
                 if !latest.isEmpty {
-                    EpisodeShelf(title: "Latest Episodes", items: latest, playSource: .latest)
+                    EpisodeShelf(title: "New Episodes", items: latest, playSource: .latest)
                 }
-                if !recommended.isEmpty {
-                    ShelfSection("Recommended for You", items: recommended) { RecommendedShowLink(show: $0) }
+                if !topShows.isEmpty {
+                    ShelfSection("Your Top Shows", items: topShows) { TopShowLink(summary: $0) }
                 }
                 libraryLinks
             }
@@ -95,8 +95,7 @@ struct PodcastsView: View {
             }
         }
         .task { await observe(podcasts.database.followedShows()) { hasShows = !$0.isEmpty } }
-        .task { await observe(podcasts.database.recommendedShows()) { recommended = $0 } }
-        .task { await podcasts.refreshRecommendations() }
+        .task { await observe(podcasts.database.topShows()) { topShows = $0 } }
         .sheet(isPresented: $showAddFeed) { AddFeedSheet() }
         .opmlImporter(isPresented: $showImporter, message: $importMessage)
     }
@@ -109,7 +108,7 @@ struct PodcastsView: View {
         let database = podcasts.database
         continueListening = podcasts.current(database.continueListening()) ?? []
         latest = podcasts.current(database.latestEpisodes(limit: 15)) ?? []
-        recommended = podcasts.current(database.recommendedShows()) ?? []
+        topShows = podcasts.current(database.topShows()) ?? []
         hasShows = podcasts.current(database.followedShows())?.isEmpty != true
     }
 
@@ -121,7 +120,6 @@ struct PodcastsView: View {
         // Offline there is nothing to fetch (tab tap and pull alike); the scroll to top still plays.
         guard Connectivity.shared.hasNetwork else { return }
         await podcasts.refreshAll()
-        await podcasts.refreshRecommendations()
     }
 
     /// The first load appears as-is; later changes animate.
@@ -139,6 +137,10 @@ struct PodcastsView: View {
             }
             NavigationLink(value: PodcastRoute.shows) {
                 LinkRow(title: "Shows", glyph: .collection)
+            }
+            .buttonStyle(.plain)
+            NavigationLink(value: PodcastRoute.recommended) {
+                LinkRow(title: "Recommended for You", glyph: .rate)
             }
             .buttonStyle(.plain)
         }
