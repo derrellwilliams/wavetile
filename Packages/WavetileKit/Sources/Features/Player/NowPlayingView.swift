@@ -919,9 +919,16 @@ private struct PlayerHeights {
         get {
             if let height = measured[Int(width)] { return height }
             let defaults = UserDefaults.standard
-            // Before iPhone Duo support (1.0.5) there was one height, for the one window width.
             let saved = defaults.double(forKey: Self.key(width))
-            return CGFloat(saved > 0 ? saved : defaults.double(forKey: "nowPlayingContentHeight"))
+            if saved > 0 { return CGFloat(saved) }
+            // Before iPhone Duo support (1.0.5) there was one height, for the one window width.
+            // It goes to the first width that asks (the window the app runs in after updating),
+            // not to every new width, where it would be the wrong size.
+            let legacy = defaults.double(forKey: Self.legacyKey)
+            guard legacy > 0 else { return 0 }
+            defaults.removeObject(forKey: Self.legacyKey)
+            defaults.set(legacy, forKey: Self.key(width))
+            return CGFloat(legacy)
         }
         set {
             // Ignores sub-point jitter so the sheet only resizes for a real change.
@@ -931,7 +938,8 @@ private struct PlayerHeights {
         }
     }
 
-    private static func key(_ width: CGFloat) -> String { "nowPlayingContentHeight-\(Int(width))" }
+    private static let legacyKey = "nowPlayingContentHeight"
+    private static func key(_ width: CGFloat) -> String { "\(legacyKey)-\(Int(width))" }
 }
 
 /// The playing song's artist and album pages, and the in-text link URLs that stand for them.

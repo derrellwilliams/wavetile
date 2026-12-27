@@ -250,7 +250,8 @@ public final class AppModel {
             }
             // The podcast database is closed now and can't reopen, so the account can't carry on
             // (podcasts would run on a closed pool): finish signing out even if the library's pool
-            // won't close. Its work has stopped, and its files go when the store is released.
+            // won't close. Its work has stopped; its files are deleted below anyway (an open pool
+            // keeps its unlinked files until it's released, and the next sign-in starts new ones).
             if await !signedIn.library.shutdown() {
                 Log.library.error("Signing out with the library database still open")
             }

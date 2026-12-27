@@ -256,7 +256,9 @@ final class PodcastsStore {
         await autoDownload()
         // Keeps Recommended for You fresh in the background (it only rebuilds when the user's
         // taste changed or the picks are a day old), so its page rarely waits on the directory.
-        await refreshRecommendations()
+        // Not awaited: a pull to refresh (and the background refresh's short budget) shouldn't
+        // wait on the directory. Shutdown still cancels and waits for it via `recommendTask`.
+        Task { await refreshRecommendations() }
     }
 
     /// Loads a show for its page: cached when fresh, otherwise fetched (followed or as a preview).
@@ -537,6 +539,7 @@ final class PodcastsStore {
     /// the database wouldn't close.
     func shutdown() async -> Bool {
         isShutDown = true
+        let hadPendingPush = pushTask != nil
         pushTask?.cancel()
         pushTask = nil
         refreshTask?.cancel()
@@ -550,8 +553,10 @@ final class PodcastsStore {
             try database.pool.close()
             return true
         } catch {
-            // The pool stays open when close fails, and the account stays signed in; let it work again.
+            // The pool stays open when close fails, and the account stays signed in; let it work
+            // again, and send the subscription or progress change that was waiting to go.
             isShutDown = false
+            if hadPendingPush { schedulePush() }
             return false
         }
     }

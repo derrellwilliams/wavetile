@@ -9,6 +9,7 @@ struct SessionWorkTests {
         var started = 0
         var cancelled = 0
         var widgetsMade = 0
+        var released = false
     }
 
     private func makeWork(_ counter: Counter) -> SessionWork {
@@ -85,5 +86,27 @@ struct SessionWorkTests {
         counter.cancelled = 1
         #expect(waited >= .seconds(2))
         #expect(waited < .seconds(10))
+    }
+
+    /// A failed sign-out restarts the work; a job stop gave up on mustn't then run twice.
+    @Test func restartingWaitsForAStuckJob() async {
+        let counter = Counter()
+        let work = SessionWork(jobs: [{
+            counter.started += 1
+            while !counter.released { try? await Task.sleep(for: .milliseconds(20)) }
+        }], widgets: { nil })
+        work.start()
+        await settle { counter.started == 1 }
+        await work.stop()
+        work.start()
+        #expect(work.isRunning)
+        try? await Task.sleep(for: .milliseconds(200))
+        #expect(counter.started == 1)
+        counter.released = true
+        await settle { counter.started == 2 }
+        #expect(counter.started == 2)
+        counter.released = false
+        await work.stop()
+        counter.released = true
     }
 }

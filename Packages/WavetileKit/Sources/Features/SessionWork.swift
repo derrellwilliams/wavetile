@@ -12,8 +12,11 @@ final class SessionWork {
     private let jobs: [@MainActor () async -> Void]
     private let makeWidgets: @MainActor () -> WidgetBridge?
     private var tasks: [Task<Void, Never>] = []
-    /// How many of the current run's jobs haven't returned yet (`stop` waits for them).
+    /// How many of the last run's jobs haven't returned yet (`stop` waits for them). Kept past a
+    /// `stop` that gave up on a stuck job, so `start` doesn't run that job twice.
     private var unfinished: Counter?
+    /// A `start` waiting for the last run's stuck jobs to return before it runs them again.
+    private var pendingStart: Task<Void, Never>?
 
     private final class Counter {
         var count: Int
@@ -30,12 +33,26 @@ final class SessionWork {
         self.makeWidgets = widgets
     }
 
-    var isRunning: Bool { !tasks.isEmpty }
+    var isRunning: Bool { !tasks.isEmpty || pendingStart != nil }
 
-    /// Does nothing while it's already running.
+    /// Does nothing while it's already running. After a `stop` that gave up on a stuck job, it
+    /// waits for that job to return first, so no job ever runs twice at once.
     func start() {
         guard !isRunning else { return }
         _ = widgets
+        if let previous = unfinished, previous.count > 0 {
+            pendingStart = Task {
+                while previous.count > 0, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }
+                guard !Task.isCancelled else { return }
+                pendingStart = nil
+                launch()
+            }
+            return
+        }
+        launch()
+    }
+
+    private func launch() {
         let unfinished = Counter(jobs.count)
         self.unfinished = unfinished
         tasks = jobs.map { job in
@@ -60,12 +77,14 @@ final class SessionWork {
     /// sign-out closes the databases and deletes their files. One that ignores cancellation gets
     /// three seconds, so sign-out can't hang on it.
     func stop() async {
+        pendingStart?.cancel()
+        pendingStart = nil
         tasks.forEach { $0.cancel() }
         tasks = []
         guard let unfinished else { return }
-        self.unfinished = nil
         for _ in 0 ..< 300 where unfinished.count > 0 {
             try? await Task.sleep(for: .milliseconds(10))
         }
+        if unfinished.count == 0, self.unfinished === unfinished { self.unfinished = nil }
     }
 }

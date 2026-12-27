@@ -75,6 +75,8 @@ final class SignInModel {
             // An answer says more than a failed connection on the other scheme.
             if let answerError { throw answerError }
             if let connectionError { throw connectionError }
+        } catch is CancellationError {
+            // Closing the sheet mid-request isn't a server problem.
         } catch {
             // The fallback is for a website answering in Jellyfin's place (a 404).
             errorMessage = Self.message(
