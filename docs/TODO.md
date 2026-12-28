@@ -6,7 +6,6 @@ Gathered on December 27, 2026 from the launch plan, the QA log and the search no
 
 ## Next
 
-- [ ] Push the `v1.0.5` tag and the site and doc updates for 1.0.5 (waiting on the user)
 - [ ] Podcasts screenshots (README and site) still say "Latest Episodes"; 1.0.5 says "New Episodes". Retake them
 - [ ] Around Jan 4: "A week later" for 1.0.5 in [release-checklist.md](release-checklist.md)
 - [ ] Around Dec 29: compare App Store metrics (impression to page view: above 5% means the new images help; near 3.5% means test another image or first screenshot)
