@@ -12,6 +12,7 @@ What it does:
 - Downloads albums and playlists (MP3 or original files)
 - Podcasts, if you turn them on in Settings, with subscriptions synced through Jellyfin
 - Widgets, Siri, CarPlay, light and dark themes
+- Adapts to iPhone Duo: pages split at the fold
 
 Found a bug or have an idea? Open an [issue](https://github.com/derrellwilliams/wavetile/issues).
 

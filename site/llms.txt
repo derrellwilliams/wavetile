@@ -21,9 +21,10 @@ Finamp, Jellify, Manet, Finer Player, AmpFin and Dee Jellie are other Jellyfin m
 - Gapless playback, shuffle, repeat, sleep timer, AirPlay, Lock Screen and Control Center controls
 - Start Radio: Jellyfin Instant Mix from any song, album or artist
 - Background downloads of albums and playlists as 256 kbps MP3 or the original file (e.g. FLAC), with a Live Activity
-- Podcasts (optional): directory search, follow by URL, OPML import, chapters, transcripts, episode downloads, subscriptions synced through Jellyfin
+- Podcasts (optional): directory search, recommended shows, follow by URL, OPML import, chapters, transcripts, episode downloads, subscriptions synced through Jellyfin
 - Now Playing and Recently Played widgets, Siri, Dark and Light themes
 - CarPlay
+- Adapts to iPhone Duo, folded and open
 
 ## Requirements and limits
 - iPhone with iOS 26.1 or later (iPhone only)

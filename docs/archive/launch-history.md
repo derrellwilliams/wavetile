@@ -117,3 +117,56 @@ Supports a good launch; none of it blocks App Review.
 - [ ] Add an in-app rating prompt at a good moment (never first launch); reply to every review. Dec 4: `ReviewPrompt` built (package tests 247/247), ships in the next version; replying to reviews still open.
 - [ ] Trademark search (USPTO classes 9, 41) and consider filing (User; planning item, not an Apple requirement).
 - [ ] Monthly (GEO): ask ChatGPT, Claude, Perplexity and Gemini "best Jellyfin music app for iPhone" and log the results.
+
+---
+
+# 1.0.5 builds and device checklist
+
+Moved from LAUNCH.md on December 28, 2026, after 1.0.5 was approved.
+
+## Builds
+
+Newest first. All were uploaded to TestFlight.
+
+| Build | Commit | Date | What changed | Package tests |
+|---|---|---|---|---|
+| **202612271349** (submitted) | `0275fdc` | Dec 27 | A page left pulled down after a refresh is moved back up; replaces the two earlier attempts | 292/292 |
+| 202612271319 | `eb7251f` | Dec 27 | Second attempt at the stuck refresh (didn't fix it) | 292/292 |
+| 202612271249 | `e9fe54b` | Dec 27 | Review fixes: refresh doesn't wait for recommendations, safer failed sign-out, Now Playing height on Duo | 292/292 |
+| 202612271241 | `b63a05a` | Dec 27 | The Recommended page title fits the screen | 291/291 |
+| 202612271212 | `05e91b1` | Dec 27 | No new-episode badge on Your Top Shows | 291/291 |
+| 202612271129 | `f34f8c8` | Dec 27 | Duo pages split at the fold; Podcasts tab reorganized; Recommended for You gets its own page | 291/291 |
+| 202612262105 | `722d125` | Dec 26 | Review fixes: late offline notice, sign-out, sign-in over http | 288/288 |
+| 202612262037 | `f9eb26b` | Dec 26 | iPhone Duo support, text at the largest sizes, recent searches | 285/285 |
+| 202612261621 | `b136db1` | Dec 26 | New sign-in, plain-words connection errors, long titles keep their buttons on the first line | 274/274 |
+
+## Device checklist
+
+Checked means the user confirmed it on a real iPhone. All done as of Dec 27. There is no real iPhone Duo to test on.
+
+- [x] Pull to refresh and tab-tap refresh on Podcasts: the page goes back up (Dec 27)
+- [x] Refresh: pull by hand and scroll during a refresh; the page doesn't jump
+- [x] Update over 1.0.4: Home loads its shelves
+- [x] Sign-in: open the keyboard on the first screen; tap inside typed text, double-tap a word, tap a field's padding; Next on Username moves to Password
+- [x] Sign-in: deny Local Network access, enter a home address; the message points to that setting
+- [x] Sign-in: a bare home IP for an http-only server connects
+- [x] Sign out and back in; widgets update after closing and reopening the app
+- [x] CarPlay
+- [x] Album page: Play and Shuffle look right
+- [x] A long title in a song, episode and download row keeps its buttons on the first line
+- [x] Recent searches: tap one, clear the field
+- [x] VoiceOver in Settings at the largest text size
+- [x] Offline: lock the phone while a stream drops, play a download from the Lock Screen, open the app, pause, open Control Center; no late offline alert
+- [x] Podcasts: Your Top Shows lists the shows you listen to most, has no numbers, and stays put while an episode plays
+- [x] Podcasts: Recommended opens online and in airplane mode, its whole title shows, and it fills in after a refresh
+
+## What's New (as submitted)
+
+```
+• iPhone Duo support: unfold for side bars, wider grids and pages that split at the fold, with the queue and chapters next to the art in Now Playing
+• Podcasts, reorganized: Continue Listening and New Episodes come first, then Your Top Shows (the ones you actually listen to), and Recommended for You has its own page
+• Easier sign-in: a new look, a quick intro if you're new to Jellyfin, and plain-language errors when Wavetile can't connect
+• Text fits at the largest sizes
+• Pull to refresh no longer gets stuck
+• Fixes for http servers, long titles and stray offline alerts
+```
